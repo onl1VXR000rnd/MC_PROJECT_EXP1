@@ -44,8 +44,8 @@ class FileImportConnector:
     `deals()` dan `bars()` memerlukan path CSV masing-masing; bila path belum
     dikonfigurasi, keduanya melempar ValueError yang menyebut path tersebut.
     `account_info`, `symbol_spec`, dan `server_clock` mengembalikan objek dari
-    argumen pengguna; bila tidak diberikan, melempar NotImplementedError yang
-    menyebut sumbernya (M3).
+    argumen konfigurasi pengguna; bila tidak diberikan, melempar ValueError yang
+    menyebut sumbernya (mt5_api, M3, atau konfigurasi manual).
     """
 
     name = "file_import"
@@ -94,21 +94,15 @@ class FileImportConnector:
 
     def account_info(self) -> dict:
         if self._account_info is None:
-            raise NotImplementedError(
-                "file_import: account_info not supplied; use mt5_api (M3) or configure it manually"
-            )
+            raise ValueError("file_import: account_info not supplied; use mt5_api (M3) or configure it manually")
         return dict(self._account_info)
 
     def symbol_spec(self, symbol: str) -> dict:
         if symbol not in self._symbol_specs:
-            raise NotImplementedError(
-                f"file_import: symbol_spec for '{symbol}' not supplied; use mt5_api (M3) or configure it"
-            )
+            raise ValueError(f"file_import: symbol_spec for '{symbol}' not supplied; use mt5_api (M3) or configure it")
         return dict(self._symbol_specs[symbol])
 
     def server_clock(self) -> dict:
         if self._server_clock is None:
-            raise NotImplementedError(
-                "file_import: server_clock not supplied; auto-detect is only available via mt5_api (M3)"
-            )
+            raise ValueError("file_import: server_clock not supplied; auto-detect is only available via mt5_api (M3)")
         return dict(self._server_clock)
