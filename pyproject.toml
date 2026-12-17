@@ -1,0 +1,43 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mclab"
+version = "0.1.0"
+description = "Monte Carlo Lab (mclab): risk estimation lab over MT5 deal history (research only; no trading connectivity)."
+readme = "README.md"
+requires-python = ">=3.13"
+license = { text = "Proprietary" }
+dependencies = [
+    "numpy==2.5.3",
+    "scipy==1.18.1",
+    "pandas==3.0.5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.1.1",
+    "ruff==0.17.7",
+]
+arch = [
+    "arch==9.0.0",
+]
+
+[project.scripts]
+mclab = "mclab.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mclab"]
+
+[tool.ruff]
+line-length = 120
+src = ["src", "tests"]
+extend-exclude = ["reference", "tests/golden"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

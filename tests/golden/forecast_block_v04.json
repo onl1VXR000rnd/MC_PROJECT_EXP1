@@ -1,0 +1,202 @@
+{
+  "_note": "Placeholder ilustrasi. Blok ini aditif terhadap v0.3 (14.7). Bila Mode F tidak dijalankan: {\"status\": \"NOT_AVAILABLE\", \"reason\": \"mode_f_not_enabled\"}.",
+  "schema": "forecast/0.1.0",
+  "status": "OK",
+  "symbol": "XAUUSD",
+  "as_of": "2026-12-07T08:00:00Z",
+  "valid_until": "2026-12-08T08:00:00Z",
+  "horizon": {
+    "primary_days": 1,
+    "set_days": [
+      1,
+      3,
+      5
+    ],
+    "definition": "return maju dari open bar berikutnya sampai close akhir horizon"
+  },
+  "drift_source": "signal_conditional",
+  "baseline": {
+    "name": "base_rate_and_drift_zero",
+    "p_ref": 0.5,
+    "note": "p_ref = frekuensi dasar jendela latih; pembanding kedua p = 0,5 (drift nol murni) dilaporkan terpisah"
+  },
+  "signal": {
+    "model": "baseline_logit_v1",
+    "p_up": 0.58,
+    "p_up_ci95": [
+      0.54,
+      0.62
+    ],
+    "p_ref": 0.5,
+    "features_hash": "sha256:0000placeholder"
+  },
+  "fan": {
+    "method": "garch_t_fhs",
+    "quantile_levels": [
+      0.05,
+      0.25,
+      0.5,
+      0.75,
+      0.95
+    ],
+    "return_pct_by_horizon_days": {
+      "1": [
+        -1.31,
+        -0.52,
+        0.06,
+        0.63,
+        1.38
+      ],
+      "3": [
+        -2.3,
+        -0.91,
+        0.12,
+        1.12,
+        2.41
+      ],
+      "5": [
+        -2.98,
+        -1.18,
+        0.17,
+        1.46,
+        3.1
+      ]
+    },
+    "coverage_oos": {
+      "nominal_90": 0.88,
+      "n": 520,
+      "status": "PASS"
+    }
+  },
+  "setups": {
+    "LONG": {
+      "entry": 2650.0,
+      "tp": 24.0,
+      "sl": 12.0,
+      "p_tp": 0.39,
+      "p_sl": 0.58,
+      "p_timeout": 0.03,
+      "ev_gross_control": -0.4,
+      "ev_excess": 2.46,
+      "cost_round_turn": 0.35,
+      "ev_net": 2.11,
+      "ev_net_stress": 1.93,
+      "ev_net_r": 0.176,
+      "ev_net_r_stress": 0.161,
+      "break_even_cost": 2.46
+    },
+    "SHORT": {
+      "entry": 2650.0,
+      "tp": 24.0,
+      "sl": 12.0,
+      "p_tp": 0.27,
+      "p_sl": 0.7,
+      "p_timeout": 0.03,
+      "ev_gross_control": -0.4,
+      "ev_excess": -2.31,
+      "cost_round_turn": 0.35,
+      "ev_net": -2.66,
+      "ev_net_stress": -2.83,
+      "ev_net_r": -0.222,
+      "ev_net_r_stress": -0.236,
+      "break_even_cost": -2.31
+    }
+  },
+  "costs": {
+    "spread_source": "bar_spread_column",
+    "spread_price": 0.2,
+    "commission_source": "deals_observed",
+    "swap_included": true,
+    "commission_price": 0.05,
+    "slippage_price": 0.1,
+    "stress_multiplier": 1.5,
+    "account_mode": "demo",
+    "note": "Biaya demo belum tentu sama dengan live; break_even_cost dilaporkan agar pengguna menilai sendiri"
+  },
+  "directional_skill": {
+    "status": "DEMONSTRATED",
+    "source": "MODEL",
+    "reasons": [],
+    "evidence": {
+      "n_eff": 900,
+      "bss": 0.021,
+      "bss_ci": [
+        0.006,
+        0.036
+      ],
+      "bss_ci_drift_zero": [
+        0.004,
+        0.034
+      ],
+      "calibration": {
+        "slope": 0.97,
+        "intercept": 0.01
+      },
+      "p_adj": 0.03,
+      "reliability_bins": [
+        {
+          "bin": "0.4-0.5",
+          "n": 210,
+          "p_mean": 0.46,
+          "freq": 0.47
+        },
+        {
+          "bin": "0.5-0.6",
+          "n": 530,
+          "p_mean": 0.54,
+          "freq": 0.54
+        },
+        {
+          "bin": "0.6-0.7",
+          "n": 160,
+          "p_mean": 0.63,
+          "freq": 0.61
+        }
+      ],
+      "forward": {
+        "n": 140,
+        "bss": 0.012,
+        "bss_ci": [
+          -0.01,
+          0.034
+        ],
+        "period": "2026-06-01..2026-12-06",
+        "account_mode": "demo"
+      }
+    },
+    "thresholds_status": "initial_unvalidated"
+  },
+  "ea_audit": [
+    {
+      "strategy_id": "1001:XAUUSD",
+      "horizon_bars": 96,
+      "n": 640,
+      "n_eff": 360,
+      "mean_signed_return": 0.0004,
+      "hit_rate": 0.55,
+      "p_value": 0.004,
+      "p_adj": 0.018,
+      "status": "HISTORICALLY_SUPPORTED"
+    },
+    {
+      "strategy_id": "1002:XAUUSD",
+      "horizon_bars": 32,
+      "n": 710,
+      "n_eff": 390,
+      "mean_signed_return": -0.0001,
+      "hit_rate": 0.49,
+      "p_value": 0.62,
+      "p_adj": 0.8,
+      "status": "NOT_DEMONSTRATED"
+    }
+  ],
+  "validation": {
+    "leakage_canary": {
+      "status": "PASS",
+      "check": "fitur diganti label maju harus memberi BSS mendekati 1; model nyata tidak boleh"
+    },
+    "null_permutation": {
+      "status": "PASS"
+    }
+  }
+}

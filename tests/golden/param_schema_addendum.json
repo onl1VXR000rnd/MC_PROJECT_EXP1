@@ -1,0 +1,34 @@
+{
+  "schema_addendum": "mc-params/0.4.0-additions",
+  "extends": "mc-params/0.3.0",
+  "params": [
+    {"key": "forecast.enabled", "level": "basic", "type": "bool", "default": false, "label": "Aktifkan lapisan Forecast (Mode F)"},
+    {"key": "forecast.source", "level": "advanced", "type": "enum", "default": "ea_audit", "label": "Sumber klaim arah", "choices": ["ea_audit", "model", "both"], "requires": {"key": "forecast.enabled", "in": [true]}},
+    {"key": "forecast.primary_horizon_days", "level": "advanced", "type": "enum", "default": 1, "label": "Horizon utama (hari)", "choices": [1, 3, 5], "requires": {"key": "forecast.enabled", "in": [true]}},
+    {"key": "forecast.horizons_days", "level": "advanced", "type": "int_list", "default": [1, 3, 5], "label": "Himpunan horizon (hari)", "min": 1, "max": 20, "requires": {"key": "forecast.enabled", "in": [true]}},
+    {"key": "forecast.drift_source", "level": "advanced", "type": "enum", "default": "zero", "label": "Sumber drift untuk kipas dan P(sentuh)", "choices": ["zero", "shrunk_historical", "signal_conditional", "scenario"], "requires": {"key": "forecast.enabled", "in": [true]}, "warn": [{"op": "eq", "value": "scenario", "msg": "Skenario = stres; gerbang v0.4 menolak sebagai dasar keputusan (D-46)."}]},
+    {"key": "forecast.model.kind", "level": "advanced", "type": "enum", "default": "baseline_logit", "label": "Model ramalan", "choices": ["baseline_logit", "garch_fhs"], "requires": {"key": "forecast.enabled", "in": [true]}},
+    {"key": "forecast.walk_forward.train_min", "level": "expert", "type": "int", "default": 500, "label": "Sampel latih minimum (hari)", "min": 250, "max": 5000, "requires": {"key": "forecast.enabled", "in": [true]}},
+    {"key": "forecast.walk_forward.step", "level": "expert", "type": "int", "default": 20, "label": "Langkah blok uji (hari)", "min": 5, "max": 250, "requires": {"key": "forecast.enabled", "in": [true]}},
+    {"key": "forecast.walk_forward.embargo_days", "level": "expert", "type": "int", "default": 1, "label": "Embargo setelah purge (hari)", "min": 0, "max": 20, "requires": {"key": "forecast.enabled", "in": [true]}, "warn": [{"op": "lt", "value": 1, "msg": "Embargo 0: risiko bocoran lewat fitur yang bergulir."}]},
+    {"key": "forecast.ea_audit.n_perm", "level": "expert", "type": "int", "default": 2000, "label": "Jumlah permutasi", "min": 500, "max": 20000, "requires": {"key": "forecast.enabled", "in": [true]}},
+    {"key": "forecast.ea_audit.horizon_mode", "level": "expert", "type": "enum", "default": "median_holding", "label": "Horizon audit EA", "choices": ["median_holding", "fixed"], "requires": {"key": "forecast.enabled", "in": [true]}},
+    {"key": "forecast.ea_audit.horizon_fixed_bars", "level": "expert", "type": "int", "default": null, "label": "Horizon tetap (bar M15)", "nullable": true, "min": 1, "max": 2000, "requires": {"key": "forecast.ea_audit.horizon_mode", "in": ["fixed"]}},
+    {"key": "forecast.costs.slippage_price", "level": "advanced", "type": "float", "default": 0.0, "label": "Slippage (satuan harga, round-turn)", "min": 0, "requires": {"key": "forecast.enabled", "in": [true]}, "warn": [{"op": "eq", "value": 0, "msg": "Slippage 0 optimistis; isi dari deal (E-26) atau pakai pengali stres."}]},
+    {"key": "forecast.costs.stress_multiplier", "level": "advanced", "type": "float", "default": 1.5, "label": "Pengali biaya stres", "min": 1.0, "max": 5.0, "requires": {"key": "forecast.enabled", "in": [true]}},
+    {"key": "forecast.skill.bss_ci_low_min", "level": "expert", "type": "float", "default": 0.0, "label": "Batas bawah CI BSS minimum", "min": 0.0, "max": 0.1, "requires": {"key": "forecast.enabled", "in": [true]}, "help": "🟦 dibekukan sebelum Fase 4."},
+    {"key": "forecast.skill.slope_lo", "level": "expert", "type": "float", "default": 0.8, "label": "Kemiringan kalibrasi minimum", "min": 0.5, "max": 1.0, "requires": {"key": "forecast.enabled", "in": [true]}},
+    {"key": "forecast.skill.slope_hi", "level": "expert", "type": "float", "default": 1.2, "label": "Kemiringan kalibrasi maksimum", "min": 1.0, "max": 1.5, "requires": {"key": "forecast.enabled", "in": [true]}},
+    {"key": "forecast.skill.fdr_q", "level": "expert", "type": "float", "default": 0.1, "label": "Tingkat FDR (Benjamini-Hochberg)", "min": 0.01, "max": 0.25, "requires": {"key": "forecast.enabled", "in": [true]}},
+    {"key": "forecast.skill.n_eff_min", "level": "expert", "type": "int", "default": 600, "label": "n_eff minimum (model)", "min": 100, "max": 100000, "requires": {"key": "forecast.enabled", "in": [true]}, "warn": [{"op": "lt", "value": 600, "msg": "Di bawah 600 observasi independen, hit-rate 55% vs 50% tidak terdeteksi andal (A3.5)."}]},
+    {"key": "forecast.skill.n_eff_min_ea", "level": "expert", "type": "int", "default": 250, "label": "n_eff minimum (audit EA)", "min": 50, "max": 100000, "requires": {"key": "forecast.enabled", "in": [true]}},
+    {"key": "forecast.skill.forward_n_min", "level": "expert", "type": "int", "default": 100, "label": "Ramalan forward minimum untuk DEMONSTRATED", "min": 30, "max": 100000, "requires": {"key": "forecast.enabled", "in": [true]}},
+    {"key": "forecast.gate.min_p_edge", "level": "expert", "type": "float", "default": 0.03, "label": "Selisih P(naik) minimum terhadap p_ref", "min": 0.0, "max": 0.3, "requires": {"key": "forecast.enabled", "in": [true]}},
+    {"key": "forecast.gate.min_ev_net_r_stress", "level": "expert", "type": "float", "default": 0.0, "label": "EV bersih stres minimum (satuan R)", "min": 0.0, "max": 1.0, "requires": {"key": "forecast.enabled", "in": [true]}},
+    {"key": "forecast.gate.max_forecast_age_min", "level": "expert", "type": "int", "default": 1440, "label": "Umur maksimum ramalan (menit)", "min": 5, "max": 10080, "requires": {"key": "forecast.enabled", "in": [true]}}
+  ],
+  "rules": [
+    {"id": "forecast_horizon_fixed_requires_bars", "severity": "error", "if": {"key": "forecast.ea_audit.horizon_mode", "op": "eq", "value": "fixed"}, "then": {"key": "forecast.ea_audit.horizon_fixed_bars", "op": "notnull"}, "msg": "horizon audit EA 'fixed' wajib mengisi forecast.ea_audit.horizon_fixed_bars"},
+    {"id": "forecast_model_garch_needs_note", "severity": "warning", "if": {"key": "forecast.model.kind", "op": "eq", "value": "garch_fhs"}, "then": null, "msg": "garch_fhs untuk probabilitas arah belum punya bukti; wajib lolos E-24 sebelum dipakai (OI-30)"}
+  ]
+}

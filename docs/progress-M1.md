@@ -1,0 +1,21 @@
+# Progress M1 — Mode L Lab Core
+
+| Slice | Status | Commit | Catatan |
+|---|---|---|---|
+| S0 | selesai | `e4f0486` | Bootstrap: pyproject, requirements.lock (Python 3.13.18), scripts/check(.ps1), diff_asserts.py, kerangka mclab CLI, golden disalin verbatim ke tests/golden/ (semua di-ignore), tes statis AC-01/AC-02. scripts/check hijau (15 passed). |
+| S1 | belum | | |
+| S2 | belum | | |
+| S3 | belum | | |
+| S4 | belum | | |
+| S5 | belum | | |
+| S6 | belum | | |
+| S7 | belum | | |
+| S8 | belum | | |
+| S9 | belum | | |
+
+## Lingkungan
+- Python 3.13.18 via `uv` di `.venv/` (system Python 3.11.2 tidak dipakai).
+- Jalankan: `PATH="$PWD/.venv/bin:$PATH" scripts/check`.
+
+## Catatan verifikasi pemilik (butuh mesin pemilik)
+- `scripts/check.ps1` di Windows (SPK-02, SPK-08) belum dieksekusi.

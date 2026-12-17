@@ -1,3 +1,4 @@
+# Project data and outputs (PRD-00 §5.1, NFR-05): never commit deal/bar data, runs, reports, credentials
 /data/
 /runs/
 *.csv
@@ -8,3 +9,5 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .ruff_cache/
+# development environment
+.venv/

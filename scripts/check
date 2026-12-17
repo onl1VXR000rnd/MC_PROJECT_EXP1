@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Quality gate (FR-M1-01, AC-01.2): ruff check + ruff format --check + pytest -q
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+ruff check src tests
+ruff format --check src tests
+pytest -q
