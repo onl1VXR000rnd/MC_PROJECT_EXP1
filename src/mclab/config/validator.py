@@ -104,8 +104,7 @@ def validate_config(cfg: dict, schema: dict) -> dict:
                 {
                     "key": key,
                     "code": "invalid_type_or_choice",
-                    "msg": f"harus bertipe {p['type']}"
-                    + (f" dari {p['choices']}" if p["type"] == "enum" else ""),
+                    "msg": f"harus bertipe {p['type']}" + (f" dari {p['choices']}" if p["type"] == "enum" else ""),
                 }
             )
             continue

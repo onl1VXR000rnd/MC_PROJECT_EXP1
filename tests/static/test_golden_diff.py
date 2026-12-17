@@ -40,8 +40,8 @@ def test_porting_md_documents_approved_exceptions():
     assert "GX-01" in text and "GX-02" in text
 
 
-def test_conftest_collect_ignore_matches_s0_state():
-    """S0: all golden files ignored; M1 slices will remove their own entry (AC-02.1 at end of M1)."""
+def test_conftest_collect_ignore_matches_opened_slices():
+    """Each M1 slice removes its own golden entry (PRD-M1 FR-M1-02); later milestones stay ignored."""
     import ast
 
     tree = ast.parse((GOLDEN / "conftest.py").read_text(encoding="utf-8"))
@@ -54,14 +54,10 @@ def test_conftest_collect_ignore_matches_s0_state():
         ):
             ignore = [e.value for e in node.value.elts if isinstance(e, ast.Constant)]
     for name in (
-        "test_final.py",
-        "test_schema.py",
-        "test_pipeline.py",
-        "test_gate_v03.py",
-        "test_gate_v04.py",
         "test_webui.py",
         "test_addendum.py",
         "test_addendum_params.py",
         "test_addendum_power.py",
     ):
-        assert name in ignore, f"S0 must ignore {name} in collect_ignore"
+        assert name in ignore, f"later-milestone golden must stay ignored: {name}"
+    assert "test_schema.py" not in ignore, "S6 opened test_schema.py"
