@@ -59,6 +59,7 @@ SPLIT_PARENTS: dict[str, str] = {
     "test_final_sizing.py": "test_final.py",
     "test_final_lot.py": "test_final.py",
     "test_final_edge.py": "test_final.py",
+    "test_final_floating.py": "test_final.py",
 }
 
 

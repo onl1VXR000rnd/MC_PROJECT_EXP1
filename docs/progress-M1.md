@@ -7,7 +7,7 @@
 | S2 | selesai | (lihat git log) | FR-M1-06..10: `data/contracts.py`, `data/connectors/file_import.py`, `data/ledger.py`, `data/balance.py`, `data/servertime.py`; golden `test_final_ledger/balance/servertime` dibuka; 20 tes baru, scripts/check hijau (54 passed). |
 | S3 | selesai | (lihat git log) | FR-M1-11..12: `core/sizing.py`, `core/lots.py`; golden sizing/lot dibuka; scripts/check hijau (63 passed). |
 | S4 | selesai | (lihat git log) | FR-M1-13..15: `core/edge.py`, `core/exposure.py`, `core/parallel.py`; golden edge dibuka; scripts/check hijau (76 passed). |
-| S5 | belum | | |
+| S5 | selesai | (lihat git log) | FR-M1-16: `core/floating.py`; golden `test_final_floating` dibuka; `scripts/check` hijau (80 passed). |
 | S6 | belum | | |
 | S7 | belum | | |
 | S8 | belum | | |
