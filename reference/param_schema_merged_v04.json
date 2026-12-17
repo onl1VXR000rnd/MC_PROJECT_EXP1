@@ -1,0 +1,1164 @@
+{
+  "schema_version": "mc-params/0.4.0",
+  "params": [
+    {
+      "key": "symbol",
+      "level": "basic",
+      "type": "str",
+      "default": null,
+      "required": true,
+      "pattern": "[A-Za-z0-9._#+\\-]{1,32}",
+      "pattern_msg": "tepat satu simbol, tanpa spasi/koma (D-20)",
+      "label": "Simbol"
+    },
+    {
+      "key": "engine.mode",
+      "level": "basic",
+      "type": "enum",
+      "choices": [
+        "ledger",
+        "price"
+      ],
+      "default": "ledger",
+      "label": "Mode simulasi"
+    },
+    {
+      "key": "timeframe",
+      "level": "basic",
+      "type": "enum",
+      "choices": [
+        "M1",
+        "M5",
+        "M15",
+        "M30",
+        "H1",
+        "H4",
+        "D1"
+      ],
+      "default": "M15",
+      "label": "Timeframe bar"
+    },
+    {
+      "key": "history.lookback_days",
+      "level": "basic",
+      "type": "int",
+      "min": 30,
+      "max": 3650,
+      "default": 365,
+      "label": "Rentang riwayat (hari)",
+      "warn": [
+        {
+          "op": "lt",
+          "value": 365,
+          "msg": "kurang dari 1 tahun: sedikit rezim pasar"
+        }
+      ]
+    },
+    {
+      "key": "connector.source",
+      "level": "basic",
+      "type": "enum",
+      "choices": [
+        "mt5_api",
+        "file_import",
+        "recorder_ea"
+      ],
+      "default": "mt5_api",
+      "label": "Sumber data"
+    },
+    {
+      "key": "account.mode",
+      "level": "basic",
+      "type": "enum",
+      "choices": [
+        "auto",
+        "demo",
+        "live"
+      ],
+      "default": "auto",
+      "label": "Mode akun",
+      "warn": [
+        {
+          "op": "eq",
+          "value": "demo",
+          "msg": "akun demo: slippage/spread tidak realistis; report diberi flag"
+        }
+      ]
+    },
+    {
+      "key": "account.reference_capital",
+      "level": "basic",
+      "type": "float",
+      "nullable": true,
+      "exclusive_min": 0,
+      "default": null,
+      "label": "Modal referensi untuk DD%"
+    },
+    {
+      "key": "strategy.identity_source",
+      "level": "basic",
+      "type": "enum",
+      "choices": [
+        "magic_number",
+        "comment",
+        "manual_group"
+      ],
+      "default": "magic_number",
+      "label": "Sumber identitas strategi"
+    },
+    {
+      "key": "strategy.magics",
+      "level": "basic",
+      "type": "int_list",
+      "min": 0,
+      "default": [],
+      "label": "Magic number (kosong = semua pada simbol ini)"
+    },
+    {
+      "key": "strategy.version_tag",
+      "level": "basic",
+      "type": "str",
+      "nullable": true,
+      "default": null,
+      "label": "Tag versi strategi (deskriptif)"
+    },
+    {
+      "key": "strategy.version_from",
+      "level": "basic",
+      "type": "str",
+      "nullable": true,
+      "default": null,
+      "pattern": "\\d{4}-\\d{2}-\\d{2}",
+      "pattern_msg": "format YYYY-MM-DD",
+      "label": "Pakai deal sejak tanggal (batas versi, YYYY-MM-DD)"
+    },
+    {
+      "key": "sizing.mode",
+      "level": "basic",
+      "type": "enum",
+      "choices": [
+        "FIX_LOT",
+        "DYNAMIC_LOT"
+      ],
+      "default": "FIX_LOT",
+      "label": "Mode lot"
+    },
+    {
+      "key": "sizing.fix_lot.value",
+      "level": "basic",
+      "type": "float",
+      "min": 0.01,
+      "nullable": true,
+      "default": null,
+      "requires": {
+        "key": "sizing.mode",
+        "in": [
+          "FIX_LOT"
+        ]
+      },
+      "label": "Lot evaluasi (kosong = lot historis terdeteksi)",
+      "warn": [
+        {
+          "op": "ge",
+          "value": 10,
+          "msg": "lot besar (>= 10): hanya peringatan, tidak ada batas atas"
+        }
+      ]
+    },
+    {
+      "key": "sizing.dynamic_scope",
+      "level": "basic",
+      "type": "enum",
+      "choices": [
+        "fixed_lot_counterfactual",
+        "as_traded"
+      ],
+      "default": "fixed_lot_counterfactual",
+      "requires": {
+        "key": "sizing.mode",
+        "in": [
+          "DYNAMIC_LOT"
+        ]
+      },
+      "label": "Cakupan DYNAMIC LOT"
+    },
+    {
+      "key": "question.x_pct",
+      "level": "basic",
+      "type": "float",
+      "min": 1,
+      "max": 90,
+      "default": 20,
+      "label": "Ambang drawdown X (%)"
+    },
+    {
+      "key": "question.alpha",
+      "level": "basic",
+      "type": "float",
+      "min": 0.001,
+      "max": 0.25,
+      "default": 0.05,
+      "label": "Alpha"
+    },
+    {
+      "key": "question.horizon.value",
+      "level": "basic",
+      "type": "int",
+      "min": 20,
+      "max": 1000,
+      "default": 120,
+      "label": "Horizon"
+    },
+    {
+      "key": "question.horizon.unit",
+      "level": "basic",
+      "type": "enum",
+      "choices": [
+        "days",
+        "trades"
+      ],
+      "default": "days",
+      "label": "Satuan horizon"
+    },
+    {
+      "key": "simulation.generator",
+      "level": "advanced",
+      "type": "enum",
+      "choices": [
+        "time_block",
+        "per_trade_comparison"
+      ],
+      "default": "time_block",
+      "label": "Generator Mode L"
+    },
+    {
+      "key": "simulation.block_length.mode",
+      "level": "advanced",
+      "type": "enum",
+      "choices": [
+        "auto",
+        "factor",
+        "manual"
+      ],
+      "default": "auto",
+      "label": "Mode panjang blok"
+    },
+    {
+      "key": "simulation.block_length.value",
+      "level": "advanced",
+      "type": "float",
+      "min": 1,
+      "nullable": true,
+      "default": null,
+      "requires": {
+        "key": "simulation.block_length.mode",
+        "in": [
+          "factor",
+          "manual"
+        ]
+      },
+      "label": "Nilai panjang blok / faktor",
+      "warn": [
+        {
+          "op": "le",
+          "value": 1,
+          "msg": "panjang blok 1 membuang dependensi (setara iid)"
+        }
+      ]
+    },
+    {
+      "key": "simulation.n_paths_total",
+      "level": "advanced",
+      "type": "int",
+      "min": 10000,
+      "max": 1000000,
+      "default": 100000,
+      "label": "Jumlah path total"
+    },
+    {
+      "key": "simulation.outer_draws",
+      "level": "advanced",
+      "type": "int",
+      "min": 50,
+      "max": 1000,
+      "default": 200,
+      "label": "Outer draw B",
+      "warn": [
+        {
+          "op": "lt",
+          "value": 100,
+          "msg": "B kecil: CI kasar"
+        }
+      ]
+    },
+    {
+      "key": "simulation.factor_grid",
+      "level": "advanced",
+      "type": "float_list",
+      "exclusive_min": 0,
+      "default": [
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        3.0
+      ],
+      "label": "Grid faktor eksposur k"
+    },
+    {
+      "key": "simulation.bucket",
+      "level": "advanced",
+      "type": "enum",
+      "choices": [
+        "1D",
+        "4H",
+        "1H"
+      ],
+      "default": "1D",
+      "label": "Frekuensi blok",
+      "warn": [
+        {
+          "op": "in",
+          "value": [
+            "1H",
+            "4H"
+          ],
+          "msg": "blok pendek memperpanjang dependensi (OI-24); estimasi floating hanya 1D"
+        }
+      ]
+    },
+    {
+      "key": "floating.mode",
+      "level": "advanced",
+      "type": "enum",
+      "choices": [
+        "off",
+        "estimate_m15",
+        "recorder"
+      ],
+      "default": "estimate_m15",
+      "label": "Drawdown mengambang",
+      "warn": [
+        {
+          "op": "eq",
+          "value": "off",
+          "msg": "drawdown mengambang tidak tertangkap"
+        }
+      ]
+    },
+    {
+      "key": "floating.contract_size",
+      "level": "advanced",
+      "type": "float",
+      "exclusive_min": 0,
+      "nullable": true,
+      "default": null,
+      "label": "Contract size (kosong = dari simbol)"
+    },
+    {
+      "key": "server_time.mode",
+      "level": "advanced",
+      "type": "enum",
+      "choices": [
+        "auto",
+        "fixed",
+        "zone",
+        "ny_close_plus7"
+      ],
+      "default": "auto",
+      "label": "Zona waktu server"
+    },
+    {
+      "key": "server_time.fixed_hours",
+      "level": "advanced",
+      "type": "float",
+      "min": -12,
+      "max": 14,
+      "nullable": true,
+      "default": null,
+      "requires": {
+        "key": "server_time.mode",
+        "in": [
+          "fixed"
+        ]
+      },
+      "label": "Offset tetap (jam)"
+    },
+    {
+      "key": "server_time.zone",
+      "level": "advanced",
+      "type": "str",
+      "nullable": true,
+      "default": null,
+      "requires": {
+        "key": "server_time.mode",
+        "in": [
+          "zone"
+        ]
+      },
+      "label": "Nama zona IANA"
+    },
+    {
+      "key": "vol_model.model",
+      "level": "advanced",
+      "type": "enum",
+      "choices": [
+        "garch",
+        "gjr",
+        "egarch"
+      ],
+      "default": "garch",
+      "requires": {
+        "key": "engine.mode",
+        "in": [
+          "price"
+        ]
+      },
+      "label": "Model volatilitas"
+    },
+    {
+      "key": "vol_model.distribution",
+      "level": "advanced",
+      "type": "enum",
+      "choices": [
+        "t",
+        "skewt",
+        "normal"
+      ],
+      "default": "t",
+      "requires": {
+        "key": "engine.mode",
+        "in": [
+          "price"
+        ]
+      },
+      "label": "Distribusi fitting",
+      "warn": [
+        {
+          "op": "eq",
+          "value": "normal",
+          "msg": "normal meremehkan ekor"
+        }
+      ]
+    },
+    {
+      "key": "pooling.enabled",
+      "level": "advanced",
+      "type": "bool",
+      "default": false,
+      "label": "Pooling antar-strategi"
+    },
+    {
+      "key": "tags.horizon",
+      "level": "advanced",
+      "type": "str",
+      "nullable": true,
+      "default": null,
+      "label": "Tag Horizon (deskriptif)"
+    },
+    {
+      "key": "tags.style",
+      "level": "advanced",
+      "type": "str",
+      "nullable": true,
+      "default": null,
+      "label": "Tag Gaya (deskriptif)"
+    },
+    {
+      "key": "seed",
+      "level": "advanced",
+      "type": "int",
+      "min": 0,
+      "nullable": true,
+      "default": null,
+      "label": "Seed induk (kosong = acak, dicatat)"
+    },
+    {
+      "key": "edge.policy",
+      "level": "expert",
+      "type": "enum",
+      "choices": [
+        "retain",
+        "shrink",
+        "shrink_point",
+        "zero",
+        "custom"
+      ],
+      "default": "shrink",
+      "label": "Kebijakan edge",
+      "warn": [
+        {
+          "op": "eq",
+          "value": "retain",
+          "msg": "optimistis: edge historis dipertahankan penuh"
+        }
+      ]
+    },
+    {
+      "key": "edge.s0",
+      "level": "expert",
+      "type": "float",
+      "min": 0.1,
+      "max": 2.0,
+      "default": 0.5,
+      "requires": {
+        "key": "edge.policy",
+        "in": [
+          "shrink",
+          "shrink_point"
+        ]
+      },
+      "label": "Prior skeptis s0 (Sharpe tahunan)"
+    },
+    {
+      "key": "edge.custom_mu",
+      "level": "expert",
+      "type": "float",
+      "nullable": true,
+      "default": null,
+      "requires": {
+        "key": "edge.policy",
+        "in": [
+          "custom"
+        ]
+      },
+      "label": "Mean custom per blok (P&L per lot)"
+    },
+    {
+      "key": "evt.tail_q",
+      "level": "expert",
+      "type": "float",
+      "min": 0.02,
+      "max": 0.1,
+      "default": 0.05,
+      "requires": {
+        "key": "engine.mode",
+        "in": [
+          "price"
+        ]
+      },
+      "label": "Threshold EVT (tail_q)"
+    },
+    {
+      "key": "mode_p.drift",
+      "level": "expert",
+      "type": "float",
+      "min": 0,
+      "default": 0,
+      "requires": {
+        "key": "engine.mode",
+        "in": [
+          "price"
+        ]
+      },
+      "label": "Drift Mode P",
+      "warn": [
+        {
+          "op": "ne",
+          "value": 0,
+          "msg": "drift tidak nol: peringatan keras (P3, P4)"
+        }
+      ]
+    },
+    {
+      "key": "compute.workers",
+      "level": "expert",
+      "type": "int",
+      "min": 1,
+      "max": 7,
+      "default": 3,
+      "label": "Worker",
+      "warn": [
+        {
+          "op": "ge",
+          "value": 7,
+          "msg": "tidak menyisakan core untuk sistem"
+        }
+      ]
+    },
+    {
+      "key": "compute.dtype",
+      "level": "expert",
+      "type": "enum",
+      "choices": [
+        "float32",
+        "float64"
+      ],
+      "default": "float32",
+      "label": "dtype raw"
+    },
+    {
+      "key": "validity.max_age_market_hours",
+      "level": "expert",
+      "type": "int",
+      "min": 1,
+      "max": 2000,
+      "default": 168,
+      "label": "Umur maks (jam pasar buka)"
+    },
+    {
+      "key": "validity.max_new_data_fraction",
+      "level": "expert",
+      "type": "float",
+      "min": 0.01,
+      "max": 1.0,
+      "default": 0.2,
+      "label": "Fraksi data baru maks"
+    },
+    {
+      "key": "sizing.detect.cv_near_fixed",
+      "level": "expert",
+      "type": "float",
+      "min": 0,
+      "max": 1,
+      "default": 0.05,
+      "label": "Ambang CV lot 'hampir tetap' (sementara, E-15)"
+    },
+    {
+      "key": "sizing.detect.rho_abs",
+      "level": "expert",
+      "type": "float",
+      "min": 0.01,
+      "max": 1,
+      "default": 0.2,
+      "label": "Ambang |Spearman| lot vs hasil sebelumnya (sementara, E-15)"
+    },
+    {
+      "key": "forecast.enabled",
+      "level": "basic",
+      "type": "bool",
+      "default": false,
+      "label": "Aktifkan lapisan Forecast (Mode F)"
+    },
+    {
+      "key": "forecast.source",
+      "level": "advanced",
+      "type": "enum",
+      "default": "ea_audit",
+      "label": "Sumber klaim arah",
+      "choices": [
+        "ea_audit",
+        "model",
+        "both"
+      ],
+      "requires": {
+        "key": "forecast.enabled",
+        "in": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "forecast.primary_horizon_days",
+      "level": "advanced",
+      "type": "enum",
+      "default": 1,
+      "label": "Horizon utama (hari)",
+      "choices": [
+        1,
+        3,
+        5
+      ],
+      "requires": {
+        "key": "forecast.enabled",
+        "in": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "forecast.horizons_days",
+      "level": "advanced",
+      "type": "int_list",
+      "default": [
+        1,
+        3,
+        5
+      ],
+      "label": "Himpunan horizon (hari)",
+      "min": 1,
+      "max": 20,
+      "requires": {
+        "key": "forecast.enabled",
+        "in": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "forecast.drift_source",
+      "level": "advanced",
+      "type": "enum",
+      "default": "zero",
+      "label": "Sumber drift untuk kipas dan P(sentuh)",
+      "choices": [
+        "zero",
+        "shrunk_historical",
+        "signal_conditional",
+        "scenario"
+      ],
+      "requires": {
+        "key": "forecast.enabled",
+        "in": [
+          true
+        ]
+      },
+      "warn": [
+        {
+          "op": "eq",
+          "value": "scenario",
+          "msg": "Skenario = stres; gerbang v0.4 menolak sebagai dasar keputusan (D-46)."
+        }
+      ]
+    },
+    {
+      "key": "forecast.model.kind",
+      "level": "advanced",
+      "type": "enum",
+      "default": "baseline_logit",
+      "label": "Model ramalan",
+      "choices": [
+        "baseline_logit",
+        "garch_fhs"
+      ],
+      "requires": {
+        "key": "forecast.enabled",
+        "in": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "forecast.walk_forward.train_min",
+      "level": "expert",
+      "type": "int",
+      "default": 500,
+      "label": "Sampel latih minimum (hari)",
+      "min": 250,
+      "max": 5000,
+      "requires": {
+        "key": "forecast.enabled",
+        "in": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "forecast.walk_forward.step",
+      "level": "expert",
+      "type": "int",
+      "default": 20,
+      "label": "Langkah blok uji (hari)",
+      "min": 5,
+      "max": 250,
+      "requires": {
+        "key": "forecast.enabled",
+        "in": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "forecast.walk_forward.embargo_days",
+      "level": "expert",
+      "type": "int",
+      "default": 1,
+      "label": "Embargo setelah purge (hari)",
+      "min": 0,
+      "max": 20,
+      "requires": {
+        "key": "forecast.enabled",
+        "in": [
+          true
+        ]
+      },
+      "warn": [
+        {
+          "op": "lt",
+          "value": 1,
+          "msg": "Embargo 0: risiko bocoran lewat fitur yang bergulir."
+        }
+      ]
+    },
+    {
+      "key": "forecast.ea_audit.n_perm",
+      "level": "expert",
+      "type": "int",
+      "default": 2000,
+      "label": "Jumlah permutasi",
+      "min": 500,
+      "max": 20000,
+      "requires": {
+        "key": "forecast.enabled",
+        "in": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "forecast.ea_audit.horizon_mode",
+      "level": "expert",
+      "type": "enum",
+      "default": "median_holding",
+      "label": "Horizon audit EA",
+      "choices": [
+        "median_holding",
+        "fixed"
+      ],
+      "requires": {
+        "key": "forecast.enabled",
+        "in": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "forecast.ea_audit.horizon_fixed_bars",
+      "level": "expert",
+      "type": "int",
+      "default": null,
+      "label": "Horizon tetap (bar M15)",
+      "nullable": true,
+      "min": 1,
+      "max": 2000,
+      "requires": {
+        "key": "forecast.ea_audit.horizon_mode",
+        "in": [
+          "fixed"
+        ]
+      }
+    },
+    {
+      "key": "forecast.costs.slippage_price",
+      "level": "advanced",
+      "type": "float",
+      "default": 0.0,
+      "label": "Slippage (satuan harga, round-turn)",
+      "min": 0,
+      "requires": {
+        "key": "forecast.enabled",
+        "in": [
+          true
+        ]
+      },
+      "warn": [
+        {
+          "op": "eq",
+          "value": 0,
+          "msg": "Slippage 0 optimistis; isi dari deal (E-26) atau pakai pengali stres."
+        }
+      ]
+    },
+    {
+      "key": "forecast.costs.stress_multiplier",
+      "level": "advanced",
+      "type": "float",
+      "default": 1.5,
+      "label": "Pengali biaya stres",
+      "min": 1.0,
+      "max": 5.0,
+      "requires": {
+        "key": "forecast.enabled",
+        "in": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "forecast.skill.bss_ci_low_min",
+      "level": "expert",
+      "type": "float",
+      "default": 0.0,
+      "label": "Batas bawah CI BSS minimum",
+      "min": 0.0,
+      "max": 0.1,
+      "requires": {
+        "key": "forecast.enabled",
+        "in": [
+          true
+        ]
+      },
+      "help": "🟦 dibekukan sebelum Fase 4."
+    },
+    {
+      "key": "forecast.skill.slope_lo",
+      "level": "expert",
+      "type": "float",
+      "default": 0.8,
+      "label": "Kemiringan kalibrasi minimum",
+      "min": 0.5,
+      "max": 1.0,
+      "requires": {
+        "key": "forecast.enabled",
+        "in": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "forecast.skill.slope_hi",
+      "level": "expert",
+      "type": "float",
+      "default": 1.2,
+      "label": "Kemiringan kalibrasi maksimum",
+      "min": 1.0,
+      "max": 1.5,
+      "requires": {
+        "key": "forecast.enabled",
+        "in": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "forecast.skill.fdr_q",
+      "level": "expert",
+      "type": "float",
+      "default": 0.1,
+      "label": "Tingkat FDR (Benjamini-Hochberg)",
+      "min": 0.01,
+      "max": 0.25,
+      "requires": {
+        "key": "forecast.enabled",
+        "in": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "forecast.skill.n_eff_min",
+      "level": "expert",
+      "type": "int",
+      "default": 600,
+      "label": "n_eff minimum (model)",
+      "min": 100,
+      "max": 100000,
+      "requires": {
+        "key": "forecast.enabled",
+        "in": [
+          true
+        ]
+      },
+      "warn": [
+        {
+          "op": "lt",
+          "value": 600,
+          "msg": "Di bawah 600 observasi independen, hit-rate 55% vs 50% tidak terdeteksi andal (A3.5)."
+        }
+      ]
+    },
+    {
+      "key": "forecast.skill.n_eff_min_ea",
+      "level": "expert",
+      "type": "int",
+      "default": 250,
+      "label": "n_eff minimum (audit EA)",
+      "min": 50,
+      "max": 100000,
+      "requires": {
+        "key": "forecast.enabled",
+        "in": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "forecast.skill.forward_n_min",
+      "level": "expert",
+      "type": "int",
+      "default": 100,
+      "label": "Ramalan forward minimum untuk DEMONSTRATED",
+      "min": 30,
+      "max": 100000,
+      "requires": {
+        "key": "forecast.enabled",
+        "in": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "forecast.gate.min_p_edge",
+      "level": "expert",
+      "type": "float",
+      "default": 0.03,
+      "label": "Selisih P(naik) minimum terhadap p_ref",
+      "min": 0.0,
+      "max": 0.3,
+      "requires": {
+        "key": "forecast.enabled",
+        "in": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "forecast.gate.min_ev_net_r_stress",
+      "level": "expert",
+      "type": "float",
+      "default": 0.0,
+      "label": "EV bersih stres minimum (satuan R)",
+      "min": 0.0,
+      "max": 1.0,
+      "requires": {
+        "key": "forecast.enabled",
+        "in": [
+          true
+        ]
+      }
+    },
+    {
+      "key": "forecast.gate.max_forecast_age_min",
+      "level": "expert",
+      "type": "int",
+      "default": 1440,
+      "label": "Umur maksimum ramalan (menit)",
+      "min": 5,
+      "max": 10080,
+      "requires": {
+        "key": "forecast.enabled",
+        "in": [
+          true
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "id": "horizon_trades_requires_per_trade",
+      "severity": "error",
+      "if": {
+        "key": "question.horizon.unit",
+        "op": "eq",
+        "value": "trades"
+      },
+      "then": {
+        "key": "simulation.generator",
+        "op": "eq",
+        "value": "per_trade_comparison"
+      },
+      "msg": "horizon dalam 'trades' hanya untuk mode pembanding per-trade (D-10)"
+    },
+    {
+      "id": "custom_edge_requires_value",
+      "severity": "error",
+      "if": {
+        "key": "edge.policy",
+        "op": "eq",
+        "value": "custom"
+      },
+      "then": {
+        "key": "edge.custom_mu",
+        "op": "notnull"
+      },
+      "msg": "kebijakan edge 'custom' wajib mengisi edge.custom_mu"
+    },
+    {
+      "id": "server_time_fixed_requires_hours",
+      "severity": "error",
+      "if": {
+        "key": "server_time.mode",
+        "op": "eq",
+        "value": "fixed"
+      },
+      "then": {
+        "key": "server_time.fixed_hours",
+        "op": "notnull"
+      },
+      "msg": "offset tetap wajib mengisi server_time.fixed_hours"
+    },
+    {
+      "id": "server_time_zone_requires_name",
+      "severity": "error",
+      "if": {
+        "key": "server_time.mode",
+        "op": "eq",
+        "value": "zone"
+      },
+      "then": {
+        "key": "server_time.zone",
+        "op": "notnull"
+      },
+      "msg": "mode zona wajib mengisi server_time.zone"
+    },
+    {
+      "id": "floating_needs_daily_bucket",
+      "severity": "error",
+      "if": {
+        "key": "floating.mode",
+        "op": "ne",
+        "value": "off"
+      },
+      "then": {
+        "key": "simulation.bucket",
+        "op": "eq",
+        "value": "1D"
+      },
+      "msg": "estimasi/rekaman floating hanya mendukung blok 1D di v1; pakai floating.mode = off atau bucket 1D"
+    },
+    {
+      "id": "dynamic_as_traded_tail_unreliable",
+      "severity": "warning",
+      "if": {
+        "key": "sizing.dynamic_scope",
+        "op": "eq",
+        "value": "as_traded"
+      },
+      "then": {
+        "key": "sizing.mode",
+        "op": "eq",
+        "value": "FIX_LOT"
+      },
+      "msg": "DYNAMIC LOT as-traded: ekor tidak andal untuk sizing state-dependent; gerbang akan WAIT"
+    },
+    {
+      "id": "dynamic_counterfactual_not_passable",
+      "severity": "warning",
+      "if": {
+        "key": "sizing.mode",
+        "op": "eq",
+        "value": "DYNAMIC_LOT"
+      },
+      "then": {
+        "key": "sizing.dynamic_scope",
+        "op": "eq",
+        "value": "as_traded"
+      },
+      "msg": "counterfactual hanya menjawab risiko sinyal, bukan risiko EA asli; report berlabel dan gerbang tidak akan PASS"
+    },
+    {
+      "id": "reference_capital_missing",
+      "severity": "warning",
+      "if": {
+        "key": "account.reference_capital",
+        "op": "isnull"
+      },
+      "msg": "modal referensi kosong: engine memakai saran otomatis; bila jendela memuat pendanaan awal akun, isi manual"
+    },
+    {
+      "id": "forecast_horizon_fixed_requires_bars",
+      "severity": "error",
+      "if": {
+        "key": "forecast.ea_audit.horizon_mode",
+        "op": "eq",
+        "value": "fixed"
+      },
+      "then": {
+        "key": "forecast.ea_audit.horizon_fixed_bars",
+        "op": "notnull"
+      },
+      "msg": "horizon audit EA 'fixed' wajib mengisi forecast.ea_audit.horizon_fixed_bars"
+    },
+    {
+      "id": "forecast_model_garch_needs_note",
+      "severity": "warning",
+      "if": {
+        "key": "forecast.model.kind",
+        "op": "eq",
+        "value": "garch_fhs"
+      },
+      "then": null,
+      "msg": "garch_fhs untuk probabilitas arah belum punya bukti; wajib lolos E-24 sebelum dipakai (OI-30)"
+    }
+  ]
+}

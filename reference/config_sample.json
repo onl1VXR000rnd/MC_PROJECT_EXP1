@@ -1,0 +1,17 @@
+{
+  "symbol": "XAUUSD",
+  "engine": { "mode": "ledger" },
+  "timeframe": "M15",
+  "history": { "lookback_days": 365 },
+  "connector": { "source": "mt5_api" },
+  "account": { "mode": "auto", "reference_capital": 10000.0 },
+  "strategy": { "identity_source": "magic_number", "magics": [1001], "version_tag": "v1", "version_from": "2026-01-15" },
+  "sizing": { "mode": "FIX_LOT", "fix_lot": { "value": 0.7 } },
+  "question": { "x_pct": 20, "alpha": 0.05, "horizon": { "value": 120, "unit": "days" } },
+  "simulation": { "generator": "time_block", "block_length": { "mode": "auto" }, "n_paths_total": 200000, "outer_draws": 200, "bucket": "1D" },
+  "floating": { "mode": "estimate_m15" },
+  "server_time": { "mode": "auto" },
+  "edge": { "policy": "shrink", "s0": 0.5 },
+  "compute": { "workers": 3, "dtype": "float32" },
+  "seed": 20261203
+}
