@@ -5,7 +5,7 @@
 | S0 | selesai | `e4f0486` | Bootstrap: pyproject, requirements.lock (Python 3.13.18), scripts/check(.ps1), diff_asserts.py, kerangka mclab CLI, golden disalin verbatim ke tests/golden/ (semua di-ignore), tes statis AC-01/AC-02. scripts/check hijau (15 passed). |
 | S1 | selesai | (lihat git log) | `core/drawdown.py`, `core/bootstrap.py`, `core/hashing.py` (FR-M1-03/04/05); `arch==9.0.0` masuk dependensi utama; 16 tes baru, scripts/check hijau (31 passed). |
 | S2 | selesai | (lihat git log) | FR-M1-06..10: `data/contracts.py`, `data/connectors/file_import.py`, `data/ledger.py`, `data/balance.py`, `data/servertime.py`; golden `test_final_ledger/balance/servertime` dibuka; 20 tes baru, scripts/check hijau (54 passed). |
-| S3 | belum | | |
+| S3 | selesai | (lihat git log) | FR-M1-11..12: `core/sizing.py`, `core/lots.py`; golden sizing/lot dibuka; scripts/check hijau (63 passed). |
 | S4 | belum | | |
 | S5 | belum | | |
 | S6 | belum | | |
