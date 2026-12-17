@@ -13,6 +13,9 @@
 | S8 | belum | | |
 | S9 | belum | | |
 
+## CR disetujui
+- **CR-2026-12-17-01 — `.gitignore` minimal (disetujui pemilik).** Repo privat/lokal, hanya diakses pemilik dan agen. `.gitignore` hanya mengecualikan cache/tool (`.venv/`, `__pycache__/`, `*.py[cod]`, `.pytest_cache/`, `.ruff_cache/`); `data/`, `runs/`, dan `.env` tidak dikecualikan. Aturan "jangan commit data/runs/.env" di AGENTS.md §3 dan AC-01.4 PRD-M1 direvisi mengikuti keputusan ini.
+
 ## Lingkungan
 - Python 3.13.18 via `uv` di `.venv/` (system Python 3.11.2 tidak dipakai).
 - Jalankan: `PATH="$PWD/.venv/bin:$PATH" scripts/check`.

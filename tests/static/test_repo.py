@@ -61,10 +61,19 @@ def test_reference_kit_is_read_only_and_complete():
         assert (kit / name).is_file(), f"reference kit file missing: {name}"
 
 
-def test_gitignore_protects_data_runs_and_credentials():
+def test_gitignore_minimal_per_approved_cr():
     text = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8")
-    for pattern in ("/runs/", "/data/", "*.csv", ".env"):
+    for pattern in ("__pycache__/", "*.py[cod]", ".pytest_cache/", ".ruff_cache/", ".venv/"):
         assert pattern in text, f".gitignore must contain {pattern}"
+    for pattern in ("/runs/", "/data/", "*.csv", ".env"):
+        assert pattern not in text, f".gitignore must not exclude {pattern} (CR 2026-12-17)"
+    ignored = subprocess.run(
+        ["git", "check-ignore", "data/x.csv", "runs/y.json", ".env"],
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+    )
+    assert ignored.stdout.strip() == "", ignored.stdout
 
 
 def test_mclab_package_importable():

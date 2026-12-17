@@ -138,7 +138,7 @@ Pemetaan fungsi referensi → modul ada di PRD-00 §5.2. Bagian ini menetapkan *
   - AC-01.1 `pip install -e .[dev]` sukses pada venv bersih Python 3.13.
   - AC-01.2 `scripts/check` keluar dengan kode 0 pada repo awal (tes kerangka boleh sepele).
   - AC-01.3 `sha256sum -c docs/blueprint/SHA256SUMS` lolos; nilai hash sama dengan yang tertera di PRD-00 header (FINAL v1.1.0, A01 v1.0.0).
-  - AC-01.4 `git check-ignore data/x.csv runs/y.json .env` mengembalikan ketiganya.
+  - AC-01.4 (direvisi CR 2026-12-17) `.gitignore` minimal: `.venv/`, `__pycache__/`, `*.py[cod]`, `.pytest_cache/`, `.ruff_cache/`; `git check-ignore data/x.csv runs/y.json .env` mengembalikan kosong (repo privat/lokal, semua aspek dev diunggah).
   - AC-01.5 `python -c "import mclab"` berhasil; `mclab --help` menampilkan subperintah `run`, `validate-config`, `gate`, `bench`.
 
 #### FR-M1-02 — Integrasi golden test `[S]` · Slice S0 (kerangka), tiap slice (membuka)

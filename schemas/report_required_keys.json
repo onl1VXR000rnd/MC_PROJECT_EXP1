@@ -1,0 +1,24 @@
+{
+  "schema_version": "mc-report/0.4.0",
+  "top_level": [
+    "schema_version", "illustrative_placeholder", "report_id", "created_utc",
+    "scope", "provenance", "config", "question", "ledger", "sizing",
+    "assumptions", "volatility_model", "results", "estimate_uncertainty",
+    "model_risk", "validation", "validity", "usage_scope", "warnings", "forecast"
+  ],
+  "nested": {
+    "scope": ["symbol", "single_symbol", "risk_scope", "account_mode"],
+    "ledger": ["data_origin", "unit_of_resampling", "pnl_unit", "assembly_counts",
+               "balance_operations", "server_time", "data_sufficiency", "floating_pnl"],
+    "sizing": ["tail_reliability", "evaluation_lot", "reference_lot", "unit", "per_strategy"],
+    "results": ["exposure_analysis"],
+    "validity": ["status"],
+    "usage_scope": ["intended_use", "not_for", "direction_information"],
+    "forecast": ["status"]
+  },
+  "enums": {
+    "ledger.data_origin": ["real", "synthetic"],
+    "forecast.status": ["OK", "NOT_AVAILABLE", "DEGRADED"],
+    "usage_scope.direction_information": ["none", "ea_audit", "model"]
+  }
+}

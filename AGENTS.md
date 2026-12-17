@@ -18,7 +18,7 @@ Bila PRD dan FINAL/Addendum bertentangan soal **desain**, FINAL/Addendum menang;
 - **Jangan** mengubah **golden test** supaya lolos. Bila golden tidak cocok dengan kode: **berhenti dan laporkan**. Memindahkan golden ke bentuk fungsi pytest boleh **hanya** bila nilai `assert` tidak berubah.
 - **Jangan** mengubah ambang beku, rentang pagar parameter, versi skema (`mc-params`, `mc-report`), atau definisi status tanpa change request (CR) yang disetujui.
 - **Jangan** menambah dependensi di luar daftar PRD-00 §4, dan **jangan** menambah chart atau library ke WebUI (D-37).
-- **Jangan** meng-commit data: deal, bar, `runs/`, laporan nyata, kredensial, `.env`. Semuanya ada di `.gitignore`.
+- **Jangan** meng-commit kredensial rahasia (token, API key). Sejak CR 2026-12-17 (disetujui pemilik), repo ini privat/lokal dan `.gitignore` minimal — `data/`, `runs/`, dan `.env` **tidak** dikecualikan; semua aspek dev diunggah ke remote.
 - **Jangan** menulis klaim akurasi, edge, atau "terbukti" di kode, UI, report, atau dokumentasi. Output adalah estimasi dengan ketidakpastian.
 - **Jangan** menelan error diam-diam. Gagal harus keras, tercatat, dan terlihat di journal.
 

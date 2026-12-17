@@ -8,7 +8,6 @@ must contain only test_webui.py (M2) and the three test_addendum*.py (M6).
 collect_ignore = [
     # M1 golden — opened slice by slice:
     "test_final.py",       # S1-S2
-    "test_schema.py",      # S6
     "test_gate_v03.py",    # S8
     "test_pipeline.py",    # S7 (end-to-end, needs GX-01/GX-02)
     "test_gate_v04.py",    # S8
