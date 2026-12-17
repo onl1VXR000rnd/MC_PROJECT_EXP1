@@ -3,7 +3,7 @@
 | Slice | Status | Commit | Catatan |
 |---|---|---|---|
 | S0 | selesai | `e4f0486` | Bootstrap: pyproject, requirements.lock (Python 3.13.18), scripts/check(.ps1), diff_asserts.py, kerangka mclab CLI, golden disalin verbatim ke tests/golden/ (semua di-ignore), tes statis AC-01/AC-02. scripts/check hijau (15 passed). |
-| S1 | belum | | |
+| S1 | selesai | (lihat git log) | `core/drawdown.py`, `core/bootstrap.py`, `core/hashing.py` (FR-M1-03/04/05); `arch==9.0.0` masuk dependensi utama; 16 tes baru, scripts/check hijau (31 passed). |
 | S2 | belum | | |
 | S3 | belum | | |
 | S4 | belum | | |
