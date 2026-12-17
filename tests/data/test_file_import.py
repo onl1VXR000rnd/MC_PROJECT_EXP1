@@ -67,3 +67,15 @@ def test_ac_06_4_parquet_rejected_clearly(tmp_path):
     with pytest.raises(ValueError, match="CSV"):
         conn = FileImportConnector(bars_path=path)
         conn.bars("XAUUSD", "M1")
+    with pytest.raises(ValueError, match="Parquet"):
+        FileImportConnector(bars_path=path)
+
+
+def test_unconfigured_metadata_raises_not_implemented():
+    conn = FileImportConnector()
+    with pytest.raises(NotImplementedError, match="account_info"):
+        conn.account_info()
+    with pytest.raises(NotImplementedError, match="symbol_spec"):
+        conn.symbol_spec("XAUUSD")
+    with pytest.raises(NotImplementedError, match="server_clock"):
+        conn.server_clock()
