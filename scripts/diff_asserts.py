@@ -30,8 +30,10 @@ APPROVED: dict[str, dict[str, str]] = {
         'assert out["schema_version"] == "mc-report/0.3.0"':
             'assert out["schema_version"] == "mc-report/0.4.0"',
         # GX-02: run the packaged CLI instead of the kit script
-        'subprocess.run([sys.executable, "pipeline.py", "config.json", "--out", "out_report.json"], check=True)':
-            'subprocess.run([sys.executable, "-m", "mclab", "run", "config.json", "--out", "out_report.json"], check=True)',
+        'subprocess.run([sys.executable, "pipeline.py", "config.json", "--out", "out_report.json"], check=True)': (
+            'subprocess.run([sys.executable, "-m", "mclab", "run", "config.json", "--out", "out_report.json"],'
+            " check=True)"
+        ),
     },
 }
 
@@ -48,6 +50,30 @@ def significant_lines(path: Path) -> list[str]:
     return out
 
 
+# Golden files split from one kit file (PRD-M1 §7, S2 note). They may only
+# omit kit lines, never add or change an assert/seed/tolerance line.
+SPLIT_PARENTS: dict[str, str] = {
+    "test_final_ledger.py": "test_final.py",
+    "test_final_balance.py": "test_final.py",
+    "test_final_servertime.py": "test_final.py",
+}
+
+
+def check_split(ref_file: Path, golden_file: Path) -> list[str]:
+    ref_lines = significant_lines(ref_file)
+    golden_lines = significant_lines(golden_file)
+    problems: list[str] = []
+    pos = 0
+    for line in golden_lines:
+        try:
+            pos = ref_lines.index(line, pos) + 1
+        except ValueError:
+            problems.append(
+                f"{golden_file.name}: line in tests/golden split not present in {ref_file.name}: {line}"
+            )
+    return problems
+
+
 def check_pair(ref_file: Path, golden_file: Path) -> list[str]:
     problems: list[str] = []
     ref_lines = significant_lines(ref_file)
@@ -58,7 +84,7 @@ def check_pair(ref_file: Path, golden_file: Path) -> list[str]:
         if tag == "equal":
             continue
         if tag == "replace" and (i2 - i1) == (j2 - j1):
-            pairs = list(zip(ref_lines[i1:i2], golden_lines[j1:j2]))
+            pairs = list(zip(ref_lines[i1:i2], golden_lines[j1:j2], strict=False))
             if all(allowed.get(a) == b for a, b in pairs):
                 continue
         for line in ref_lines[i1:i2]:
@@ -76,6 +102,11 @@ def main() -> int:
         return 2
     for golden_file in golden_tests:
         ref_file = REFERENCE_DIR / golden_file.name
+        if not ref_file.exists() and golden_file.name in SPLIT_PARENTS:
+            ref_file = REFERENCE_DIR / SPLIT_PARENTS[golden_file.name]
+            if ref_file.exists():
+                problems.extend(check_split(ref_file, golden_file))
+                continue
         if not ref_file.exists():
             problems.append(f"{golden_file.name}: no matching file in reference/")
             continue

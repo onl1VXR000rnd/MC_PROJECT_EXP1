@@ -37,3 +37,8 @@ Verifikasi otomatis: `tests/static/test_golden_diff.py` menjalankan
   golden masuk `collect_ignore` di `conftest.py`. Belum ada perubahan impor,
   pembungkus, atau assert. Pembungkus fungsi `test_*()` dilakukan pada slice yang
   membuka masing-masing golden, dengan nilai assert tidak berubah.
+- S2 (2026-12-17): blok ledger/bucket, balance, dan waktu server dipindah dari
+  `test_final.py` ke `test_final_ledger.py`, `test_final_balance.py`, dan
+  `test_final_servertime.py` (assert, seed, fixture tetap). `reference/test_final.py`
+  tetap read-only; `diff_asserts.py` memeriksa berkas pecahan sebagai subsequence
+  kit (hanya boleh menghilangkan baris).
