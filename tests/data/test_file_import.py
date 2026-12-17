@@ -55,8 +55,12 @@ def test_ac_06_3_file_import_connector_satisfies_protocol(tmp_path):
     assert len(d) == 1
     b = conn.bars("XAUUSD", "M1", pd.Timestamp("2026-03-02"), pd.Timestamp("2026-03-03"))
     assert list(b.columns) == list(BARS_COLUMNS)
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(ValueError, match="server_clock"):
         conn.server_clock()
+    with pytest.raises(ValueError, match="account_info"):
+        conn.account_info()
+    with pytest.raises(ValueError, match="symbol_spec"):
+        conn.symbol_spec("XAUUSD")
 
 
 def test_ac_06_4_parquet_rejected_clearly(tmp_path):
@@ -65,5 +69,7 @@ def test_ac_06_4_parquet_rejected_clearly(tmp_path):
     with pytest.raises(ValueError, match="Parquet"):
         load_deals_csv(path)
     with pytest.raises(ValueError, match="CSV"):
-        conn = FileImportConnector(bars_path=path)
-        conn.bars("XAUUSD", "M1")
+        FileImportConnector(path)
+    deals = _csv(tmp_path, [DEAL_ROW])
+    with pytest.raises(ValueError, match="bars_path"):
+        FileImportConnector(deals).bars("XAUUSD", "M1")
