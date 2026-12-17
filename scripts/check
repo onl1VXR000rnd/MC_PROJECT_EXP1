@@ -1,7 +1,17 @@
 #!/usr/bin/env bash
 # Quality gate (FR-M1-01, AC-01.2): ruff check + ruff format --check + pytest -q
+# Linux/macOS. Self-contained: prefers the project .venv when present.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+if [ -x ".venv/bin/python" ]; then
+  export PATH="$PWD/.venv/bin:$PATH"
+fi
+
+command -v python >/dev/null 2>&1 || {
+  echo "error: python not found; create the venv first (python3 -m venv .venv)" >&2
+  exit 2
+}
 
 ruff check src tests
 ruff format --check src tests
