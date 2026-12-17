@@ -55,7 +55,7 @@ def test_ac_06_3_file_import_connector_satisfies_protocol(tmp_path):
     assert len(d) == 1
     b = conn.bars("XAUUSD", "M1", pd.Timestamp("2026-03-02"), pd.Timestamp("2026-03-03"))
     assert list(b.columns) == list(BARS_COLUMNS)
-    with pytest.raises(ValueError, match="server_clock"):
+    with pytest.raises(NotImplementedError):
         conn.server_clock()
 
 

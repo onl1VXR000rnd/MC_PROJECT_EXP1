@@ -38,14 +38,15 @@ def load_bars_csv(path: str | Path) -> pd.DataFrame:
     return df
 
 
+class _UnconfiguredSourceError(NotImplementedError):
+    """Sumber metadata tidak tersedia di `file_import` (FINAL 7.17, M3)."""
+
+
 class FileImportConnector:
     """Konektor file CSV yang memenuhi Protocol Connector (FR-M1-06).
 
-    `deals()` dan `bars()` memerlukan path CSV masing-masing; bila path belum
-    dikonfigurasi, keduanya melempar ValueError yang menyebut path tersebut.
     `account_info`, `symbol_spec`, dan `server_clock` mengembalikan objek dari
-    argumen konfigurasi pengguna; bila tidak diberikan, melempar ValueError yang
-    menyebut sumbernya (mt5_api, M3, atau konfigurasi manual).
+    argumen pengguna; bila tidak diberikan, melempar NotImplementedError (M3).
     """
 
     name = "file_import"
@@ -59,8 +60,8 @@ class FileImportConnector:
         symbol_specs: dict[str, dict[str, Any]] | None = None,
         server_clock: dict[str, Any] | None = None,
     ) -> None:
-        self._deals_path = deals_path
-        self._bars_path = bars_path
+        self._deals_path = _check_csv(deals_path) if deals_path is not None else None
+        self._bars_path = _check_csv(bars_path) if bars_path is not None else None
         self._account_info = account_info
         self._symbol_specs = symbol_specs or {}
         self._server_clock = server_clock
@@ -94,15 +95,21 @@ class FileImportConnector:
 
     def account_info(self) -> dict:
         if self._account_info is None:
-            raise ValueError("file_import: account_info not supplied; use mt5_api (M3) or configure it manually")
+            raise _UnconfiguredSourceError(
+                "file_import: account_info not supplied; use mt5_api (M3) or configure it manually"
+            )
         return dict(self._account_info)
 
     def symbol_spec(self, symbol: str) -> dict:
         if symbol not in self._symbol_specs:
-            raise ValueError(f"file_import: symbol_spec for '{symbol}' not supplied; use mt5_api (M3) or configure it")
+            raise _UnconfiguredSourceError(
+                f"file_import: symbol_spec for '{symbol}' not supplied; use mt5_api (M3) or configure it"
+            )
         return dict(self._symbol_specs[symbol])
 
     def server_clock(self) -> dict:
         if self._server_clock is None:
-            raise ValueError("file_import: server_clock not supplied; auto-detect is only available via mt5_api (M3)")
+            raise _UnconfiguredSourceError(
+                "file_import: server_clock not supplied; auto-detect is only available via mt5_api (M3)"
+            )
         return dict(self._server_clock)
