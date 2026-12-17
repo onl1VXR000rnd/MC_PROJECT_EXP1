@@ -41,8 +41,11 @@ def load_bars_csv(path: str | Path) -> pd.DataFrame:
 class FileImportConnector:
     """Konektor file CSV yang memenuhi Protocol Connector (FR-M1-06).
 
+    `deals()` dan `bars()` memerlukan path CSV masing-masing; bila path belum
+    dikonfigurasi, keduanya melempar ValueError yang menyebut path tersebut.
     `account_info`, `symbol_spec`, dan `server_clock` mengembalikan objek dari
-    argumen pengguna; bila tidak diberikan, melempar NotImplementedError (M3).
+    argumen pengguna; bila tidak diberikan, melempar NotImplementedError yang
+    menyebut sumbernya (M3).
     """
 
     name = "file_import"
@@ -73,7 +76,7 @@ class FileImportConnector:
 
     def deals(self, symbol: str, start: pd.Timestamp | None = None, end: pd.Timestamp | None = None) -> pd.DataFrame:
         if self._deals_path is None:
-            raise NotImplementedError("file_import: deals_path is not configured")
+            raise ValueError("file_import: deals_path is required and was not configured")
         df = load_deals_csv(self._deals_path)
         return self._window(df[df["symbol"] == symbol], start, end)
 
@@ -85,7 +88,7 @@ class FileImportConnector:
         end: pd.Timestamp | None = None,
     ) -> pd.DataFrame:
         if self._bars_path is None:
-            raise NotImplementedError("file_import: bars_path is not configured")
+            raise ValueError("file_import: bars_path is required for bars() and was not configured")
         df = load_bars_csv(self._bars_path)
         return self._window(df, start, end)
 
