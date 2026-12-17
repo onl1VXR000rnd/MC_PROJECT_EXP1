@@ -49,15 +49,15 @@ class FileImportConnector:
 
     def __init__(
         self,
-        deals_path: str | Path,
+        deals_path: str | Path | None = None,
         bars_path: str | Path | None = None,
         *,
         account_info: dict[str, Any] | None = None,
         symbol_specs: dict[str, dict[str, Any]] | None = None,
         server_clock: dict[str, Any] | None = None,
     ) -> None:
-        self._deals_path = _check_csv(deals_path)
-        self._bars_path = _check_csv(bars_path) if bars_path is not None else None
+        self._deals_path = deals_path
+        self._bars_path = bars_path
         self._account_info = account_info
         self._symbol_specs = symbol_specs or {}
         self._server_clock = server_clock
@@ -72,6 +72,8 @@ class FileImportConnector:
         return df.loc[mask].reset_index(drop=True)
 
     def deals(self, symbol: str, start: pd.Timestamp | None = None, end: pd.Timestamp | None = None) -> pd.DataFrame:
+        if self._deals_path is None:
+            raise NotImplementedError("file_import: deals_path is not configured")
         df = load_deals_csv(self._deals_path)
         return self._window(df[df["symbol"] == symbol], start, end)
 
@@ -83,21 +85,27 @@ class FileImportConnector:
         end: pd.Timestamp | None = None,
     ) -> pd.DataFrame:
         if self._bars_path is None:
-            raise ValueError("file_import: bars_path is required for bars() and was not configured")
+            raise NotImplementedError("file_import: bars_path is not configured")
         df = load_bars_csv(self._bars_path)
         return self._window(df, start, end)
 
     def account_info(self) -> dict:
         if self._account_info is None:
-            raise ValueError("file_import: account_info must be supplied in the connector configuration")
+            raise NotImplementedError(
+                "file_import: account_info not supplied; use mt5_api (M3) or configure it manually"
+            )
         return dict(self._account_info)
 
     def symbol_spec(self, symbol: str) -> dict:
         if symbol not in self._symbol_specs:
-            raise ValueError(f"file_import: symbol_spec for '{symbol}' must be supplied in the connector configuration")
+            raise NotImplementedError(
+                f"file_import: symbol_spec for '{symbol}' not supplied; use mt5_api (M3) or configure it"
+            )
         return dict(self._symbol_specs[symbol])
 
     def server_clock(self) -> dict:
         if self._server_clock is None:
-            raise ValueError("file_import: server_clock must be supplied in the connector configuration")
+            raise NotImplementedError(
+                "file_import: server_clock not supplied; auto-detect is only available via mt5_api (M3)"
+            )
         return dict(self._server_clock)
