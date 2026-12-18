@@ -75,10 +75,12 @@ def _parse_today(value: Any) -> date:
     if isinstance(value, date):
         return value
     text = str(value).strip()
-    if len(text) == 8 and text.isdigit():
-        return datetime.strptime(text, "%Y%m%d").date()
     try:
         return datetime.fromisoformat(text.replace("Z", "+00:00")).date()
+    except ValueError:
+        pass
+    try:
+        return datetime.strptime(text, "%Y%m%d").date()
     except ValueError as exc:
         raise ValueError(f"tanggal tidak valid (pakai YYYY-MM-DD atau YYYYMMDD): {value!r}") from exc
 

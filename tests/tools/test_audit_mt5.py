@@ -187,9 +187,13 @@ def test_audit_mt5_cli_missing_magic_fails_loudly(tmp_path):
     assert "missing_magic_column" in codes
 
 
-def test_audit_mt5_cli_without_mt5_reports_error(tmp_path, capsys):
-    if __import__("mclab.data.mt5_status", fromlist=["check_mt5_status"]).check_mt5_status()["available"]:
-        pytest.skip("MT5 tersedia; tes error non-MT5 tidak berlaku")
+def test_audit_mt5_cli_without_mt5_reports_error(tmp_path, capsys, monkeypatch):
+    from mclab.data.connectors.mt5_api import MT5Connector, MT5UnavailableError
+
+    def _unavailable(self, *args, **kwargs):
+        raise MT5UnavailableError("MetaTrader5 tidak tersedia (tes)")
+
+    monkeypatch.setattr(MT5Connector, "deals", _unavailable)
     code = main(
         [
             "audit-mt5",
