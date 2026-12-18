@@ -60,6 +60,24 @@ def build_parser() -> argparse.ArgumentParser:
     p_web.add_argument("--schema", default=None, help="path to param_schema.json (default: schemas/param_schema.json)")
     p_web.add_argument("--no-open", action="store_true", help="do not open the default browser automatically")
 
+    p_init = sub.add_parser("init-config", help="generate config.json from deals/account data (VETO V-03)")
+    p_init.add_argument("--deals", default=None, help="path to deals.csv")
+    p_init.add_argument("--bars", default=None, help="path to bars.csv")
+    p_init.add_argument("--symbol", default=None, help="symbol (default: most frequent in deals)")
+    p_init.add_argument("--source", default=None, choices=["mt5_api", "file_import"], help="connector.source")
+    p_init.add_argument("--balance-now", type=float, default=None, help="live account balance")
+    p_init.add_argument("--schema", default=None, help="path to param_schema.json")
+    p_init.add_argument("--out", required=True, help="path to write config.json")
+    p_init.add_argument("--force", action="store_true", help="overwrite existing config")
+    p_init.add_argument("--json", action="store_true", dest="as_json", help="print machine-readable result")
+
+    p_frz = sub.add_parser("freeze-thresholds", help="freeze a thresholds proposal into thresholds/frozen-vN.json")
+    p_frz.add_argument("--proposal", default=None, help="path to proposal JSON (default: thresholds/proposal-v1.json)")
+    p_frz.add_argument("--out-dir", default=None, help="output directory (default: thresholds/)")
+    p_frz.add_argument("--dry-run", action="store_true", help="show diff without writing")
+    p_frz.add_argument("--new-version", action="store_true", help="write frozen-v(N+1) when target exists")
+    p_frz.add_argument("--date", default=None, help="override date_utc (ISO-8601)")
+
     return parser
 
 
@@ -156,6 +174,70 @@ def cmd_webui(args) -> int:
     return 0
 
 
+def cmd_init_config(args) -> int:
+    from mclab.config.autofill import autofill_config
+    from mclab.data.source import load_inputs
+
+    out = Path(args.out)
+    if out.exists() and not args.force:
+        print(f"error: {out} sudah ada (pakai --force untuk menimpa)", file=sys.stderr)
+        return 1
+    schema = _load_json(args.schema) if args.schema else load_schema()
+    probe_cfg = {"symbol": args.symbol, "connector": {"source": args.source or "mt5_api"}}
+    loaded = load_inputs(probe_cfg, deals_path=args.deals, bars_path=args.bars, balance_now=args.balance_now)
+    account = offset = None
+    if loaded["source"] == "mt5_api":
+        from mclab.data.connectors.mt5_api import MT5Connector
+
+        conn = MT5Connector(symbol=args.symbol or probe_cfg["symbol"])
+        try:
+            account = conn.account_info()
+        except Exception as exc:  # akun opsional: catat, jangan tebak
+            print(f"peringatan: account_info tidak tersedia: {exc}", file=sys.stderr)
+        try:
+            clock = conn.server_clock()
+            raw = (clock["server_tick_epoch"] - clock["utc_epoch"]) / 3600.0
+            offset = round(raw * 4) / 4.0
+        except Exception as exc:
+            print(f"peringatan: server_clock tidak tersedia: {exc}", file=sys.stderr)
+    cfg, origins = autofill_config(
+        schema,
+        loaded["deals"],
+        loaded["bars"],
+        symbol=args.symbol,
+        balance_now=loaded["balance_now"],
+        account=account,
+        server_offset_hours=offset,
+        source=loaded["source"],
+    )
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    origins_path = out.with_suffix(out.suffix + ".origins.json")
+    origins_path.write_text(json.dumps(origins, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    if args.as_json:
+        print(json.dumps({"config": str(out), "origins": str(origins_path), "values": origins}, ensure_ascii=False))
+    else:
+        print(f"config -> {out}")
+        print(f"origins -> {origins_path}")
+        for key, item in origins.items():
+            print(f"  {key} = {item['value']!r}  <- {item['origin']}")
+    return 0
+
+
+def cmd_freeze_thresholds(args) -> int:
+    from mclab.thresholds.freeze import freeze_thresholds
+
+    summary = freeze_thresholds(
+        args.proposal,
+        args.out_dir,
+        dry_run=args.dry_run,
+        new_version=args.new_version,
+        date_utc=args.date,
+    )
+    print(json.dumps(summary, ensure_ascii=False, indent=2))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     commands = {
@@ -164,6 +246,8 @@ def main(argv: list[str] | None = None) -> int:
         "gate": cmd_gate,
         "bench": cmd_bench,
         "webui": cmd_webui,
+        "init-config": cmd_init_config,
+        "freeze-thresholds": cmd_freeze_thresholds,
     }
     return commands[args.command](args)
 

@@ -1,0 +1,96 @@
+{
+  "schema_version": "mc-thresholds/1.0.0",
+  "id": "frozen-v1",
+  "status": "frozen",
+  "date_utc": "2026-12-18T00:00:00Z",
+  "cr": "CR-2026-12-18-thresholds-v1",
+  "provenance": {
+    "source": "Nilai yang sudah berjalan di kode sebelum melihat hasil data nyata (gate v0.3/v0.4, SKILL_THR, SIZING_THR); angka baru OI-19/OI-25/validasi berstatus provisional dan menunggu kalibrasi eksperimen.",
+    "registered_utc": "2026-12-18T00:00:00Z",
+    "decision": "VETO V-01 pemilik: usulan angka disetujui untuk pembekuan v1."
+  },
+  "values": {
+    "gate_v03": {
+      "registered_utc": "2026-12-03T00:00:00Z",
+      "alpha_key": "alpha_0.05",
+      "require_data_origin": "real",
+      "flag_account_modes": [
+        "demo"
+      ],
+      "block_risk_scope": [
+        "signal_only_counterfactual"
+      ],
+      "block_sizing_tail": [
+        "UNRELIABLE"
+      ],
+      "block_on_validity": [
+        "STALE",
+        "INVALID"
+      ],
+      "wait_on_low_confidence": true,
+      "required_validation": [
+        "ledger_integrity",
+        "coverage_test"
+      ],
+      "k_rel_tolerance": 0.25
+    },
+    "gate_v04": {
+      "registered_utc": "2026-12-07T00:00:00Z",
+      "allowed_skill_status": [
+        "DEMONSTRATED"
+      ],
+      "allowed_skill_sources": [
+        "MODEL",
+        "EA_AUDIT"
+      ],
+      "block_drift_sources": [
+        "scenario"
+      ],
+      "min_p_edge": 0.03,
+      "min_ev_net_r_stress": 0.0,
+      "max_forecast_age_min": 1440
+    },
+    "skill": {
+      "bss_ci_low_min": 0.0,
+      "slope_lo": 0.8,
+      "slope_hi": 1.2,
+      "fdr_q": 0.1,
+      "n_eff_min": 600,
+      "n_eff_min_ea": 250,
+      "forward_n_min": 100
+    },
+    "sizing": {
+      "cv_near_fixed": 0.05,
+      "rho_abs": 0.2,
+      "rho_p": 0.01,
+      "ratio_after_loss": 1.25,
+      "min_positions": 30
+    },
+    "data_sufficiency": {
+      "reject_below": {
+        "positions": 30,
+        "buckets": 20
+      },
+      "normal_from": {
+        "positions": 100,
+        "buckets": 60
+      }
+    },
+    "floating": {
+      "reconcile_abs_tol_pct": 0.05,
+      "max_gap_days": 3
+    },
+    "validation": {
+      "kupiec_p_min": 0.05,
+      "christoffersen_p_min": 0.05,
+      "coverage_tol": 0.01,
+      "bias_abs_max": 0.05
+    },
+    "experiment": {
+      "go_delta_dd_pct_min": 0.1,
+      "no_go_dd_ratio_max": 1.5
+    }
+  },
+  "valid_until": "2027-12-31",
+  "hash": "sha256:a2c7df4fedef531a1bd7a08410fa343b6d285ce732938ccb9c33bfac04acdee5"
+}
