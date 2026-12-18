@@ -124,3 +124,11 @@ srv2.shutdown()
 for scratch in ("_webui.png", JOURNAL):
     if os.path.exists(scratch):
         os.remove(scratch)
+
+GOLDEN_OK = True
+
+
+# Semua pemeriksaan golden berjalan saat modul diimpor; item ini menandai hasilnya untuk pytest.
+def test_webui_golden_ran():
+    if not GOLDEN_OK:
+        raise RuntimeError("golden webui tidak selesai")

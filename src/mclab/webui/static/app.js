@@ -879,19 +879,14 @@ async function runJob() {
   state.validation.loading = false;
   if (!res.ok) {
     if (res.kind === "network") set({ offline: true });
-    if (res.status === 409) {
-      state.validation.errors = [
-        { key: "job", code: "job_already_running", msg: "job lain sedang berjalan" + (res.data && res.data.job_id ? " (" + res.data.job_id + ")" : "") },
-      ];
-      state.validation.blocked = true;
-    } else if (res.status === 422) {
-      state.validation.errors = (res.data && res.data.errors) || [{ key: "job", code: "invalid_config", msg: res.message }];
-      state.validation.blocked = true;
+    const data = res.data || {};
+    if (Array.isArray(data.errors)) {
+      state.validation.errors = data.errors;
       state.validation.checked = true;
-      renderValidation();
     } else {
-      state.validation.error = reasonOf(res);
+      state.validation.errors = [{ key: "job", code: data.error || "job_failed", msg: reasonOf(res) }];
     }
+    state.validation.blocked = true;
     renderValidation();
     renderSseAndOffline();
     return;
