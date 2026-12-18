@@ -377,3 +377,30 @@ def test_pipeline_job_uses_load_inputs_and_forwards_balance(tmp_path, monkeypatc
     assert captured["pipeline"]["deals"] == "D" and captured["pipeline"]["bars"] == "B"
     assert captured["pipeline"]["balance_now"] == 999.0
     assert events
+
+
+def _unflatten(values):
+    cfg = {}
+    for key, val in values.items():
+        cur = cfg
+        parts = key.split(".")
+        for part in parts[:-1]:
+            cur = cur.setdefault(part, {})
+        cur[parts[-1]] = val
+    return cfg
+
+
+def test_strategy_presets_fill_all_params_and_validate():
+    view = build_schema_view(SCHEMA, validate_config)
+    presets = view["presets"]
+    assert len(presets) == 5
+    assert len({p["id"] for p in presets}) == 5
+    keys = {p["key"] for p in view["params"]}
+    for preset in presets:
+        assert set(preset["values"]) == keys, preset["id"]
+        res = validate_config(_unflatten(preset["values"]), SCHEMA)
+        assert res["ok"], (preset["id"], res["errors"])
+    by_id = {p["id"]: p["values"] for p in presets}
+    assert by_id["ledger_recorder_float"]["floating.mode"] == "recorder"
+    assert by_id["price_forecast_research"]["forecast.enabled"] is True
+    assert by_id["price_fhs_garch"]["engine.mode"] == "price"

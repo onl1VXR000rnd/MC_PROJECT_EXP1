@@ -125,3 +125,21 @@ def test_price_pipeline_without_capital_derives_from_deals_and_is_deterministic(
     b = run_price_pipeline(deals, bars, cfg, load_schema(), n_paths=150, generator="shuffle")
     assert a["results"] == b["results"]
     assert a["ledger"]["balance_operations"]["reference_capital"]["source"] == "deals_net_deposits"
+
+
+def test_forecast_block_exposes_drift_setups_and_horizons():
+    deals, bars = _inputs()
+    cfg = _cfg()
+    cfg["forecast"] = {"enabled": True, "horizons_days": [1], "primary_horizon_days": 1}
+    rep = run_price_pipeline(deals, bars, cfg, load_schema(), n_paths=300, generator="iid")
+    fc = rep["forecast"]
+    assert fc["status"] in ("OK", "DEGRADED")
+    assert fc["drift_source"]
+    assert fc["signal"]["p_up"] is not None and fc["signal"]["p_ref"] is not None
+    assert set(fc["setups"]) == {"LONG", "SHORT"}
+    for side, s in fc["setups"].items():
+        assert s["ev_net_r_stress"] <= s["ev_net_r"] + 1e-12, side
+        assert 0.0 <= s["p_tp"] <= 1.0 and 0.0 <= s["p_sl"] <= 1.0
+    meta = fc["setup_assumption"]
+    assert meta["sl_r"] > 0 and meta["tp_r"] > meta["sl_r"]
+    assert any(h.get("p_up_last") is not None for h in fc["fan"]["horizons"])

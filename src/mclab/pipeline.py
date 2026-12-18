@@ -23,6 +23,7 @@ from mclab.core.exposure import (
     simulate_cum_pnl,
 )
 from mclab.core.floating import floating_series, mtm_bucket, simulate_cum_mtm
+from mclab.core.floating_recorder import floating_series_from_snapshots, mtm_buckets_daily
 from mclab.core.hashing import config_hash
 from mclab.core.lots import k_to_lot, lot_to_k
 from mclab.core.sizing import SIZING_THR, sizing_diagnostics, sizing_mismatch
@@ -43,7 +44,7 @@ def _headline_policy(eff, state_dependent):
     return headline_policy(eff["edge"]["policy"], state_dependent)
 
 
-def run_ledger_pipeline(deals, bars, cfg, schema, n_paths=20_000, balance_now=None, emit=None):
+def run_ledger_pipeline(deals, bars, cfg, schema, n_paths=20_000, balance_now=None, emit=None, recorder=None):
     """Mode L end-to-end. Mengembalikan dict report (belum ditulis). Konfigurasi
     tidak valid => ValueError (FINAL 8.3)."""
     v = validate_config(cfg, schema)
@@ -127,16 +128,45 @@ def run_ledger_pipeline(deals, bars, cfg, schema, n_paths=20_000, balance_now=No
 
     # S1/S3: blok waktu (+ estimasi floating bila tersedia)
     rng = np.random.default_rng(seed)
-    use_float = eff["floating"]["mode"] == "estimate_m15"
-    if use_float and bars is None:
-        raise ValueError("floating.mode 'estimate_m15' butuh --bars CSV (data M15)")
-    if use_float:
+    float_mode = eff["floating"]["mode"]
+    use_float = float_mode in ("estimate_m15", "recorder")
+    float_meta = {}
+    if float_mode == "estimate_m15":
+        if bars is None:
+            raise ValueError("floating.mode 'estimate_m15' butuh --bars CSV (data M15)")
         unit_pos = pos.copy()
         if value_col == "pnl_per_lot":
             unit_pos["volume"], unit_pos["net_pnl"] = 1.0, pos["pnl_per_lot"]
         fs = floating_series(unit_pos, bars, eff["floating"]["contract_size"] or 100.0)
         mb = mtm_bucket(fs)
         stream, ppb = mb["delta"].to_numpy(), 2
+        float_meta = {"label": "ESTIMATE"}
+    elif float_mode == "recorder":
+        if recorder is None or recorder.get("equity") is None or recorder.get("positions") is None:
+            raise ValueError(
+                "floating.mode 'recorder' butuh snapshot Recorder EA "
+                "(mclab_equity_*.csv dan mclab_positions_*.csv di folder data)"
+            )
+        fs = floating_series_from_snapshots(recorder, symbol)
+        if fs.empty:
+            raise ValueError("floating.mode 'recorder': snapshot Recorder EA kosong")
+        mb = mtm_buckets_daily(fs)
+        gaps = list(mb.attrs.get("gaps", []))
+        scale = hist_lot if value_col == "pnl_per_lot" else 1.0
+        if scale <= 0:
+            raise ValueError("floating.mode 'recorder': lot historis tidak valid untuk skala")
+        mb = mb.assign(delta=mb["delta"] / scale, trough=mb["trough"] / scale)
+        stream, ppb = mb["delta"].to_numpy(), 2
+        float_meta = {
+            "label": "RECORDED",
+            "source": "recorder_ea",
+            "n_snapshots": len(fs),
+            "n_days": len(mb),
+            "max_gap_days": fs.attrs.get("max_gap_days"),
+            "gaps": gaps,
+            "gap_count": len(gaps),
+            "scaling": "divided_by_historical_median_lot" if value_col == "pnl_per_lot" else "account_currency",
+        }
     else:
         stream, ppb = bucket_pnl(pos, eff["simulation"]["bucket"], value_col).to_numpy(), 1
     bl = auto_block_length(stream)
@@ -187,6 +217,8 @@ def run_ledger_pipeline(deals, bars, cfg, schema, n_paths=20_000, balance_now=No
     warnings.extend(st_warnings)
     if tail_unreliable:
         warnings.append("sizing_tail_unreliable_dynamic_as_traded_state_dependent")
+    if float_meta.get("gap_count"):
+        warnings.append("floating_recorder_gap_days_exceeded")
 
     if emit:
         emit("REPORTING", pct=80, msg="assembling report")
@@ -225,7 +257,11 @@ def run_ledger_pipeline(deals, bars, cfg, schema, n_paths=20_000, balance_now=No
                 "n_buckets": len(stream),
                 "thresholds_status": "not_calibrated (OI-19)",
             },
-            "floating_pnl": {"included": bool(use_float), "label": "ESTIMATE" if use_float else None},
+            "floating_pnl": {
+                "included": bool(use_float),
+                "label": float_meta.get("label") if use_float else None,
+                **{k: v for k, v in float_meta.items() if k != "label"},
+            },
         },
         "sizing": {
             "declared_mode": declared,

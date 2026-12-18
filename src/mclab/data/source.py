@@ -32,12 +32,18 @@ def configured_source(cfg: dict | None) -> str:
     return connector.get("source") or SOURCE_MT5
 
 
+def wants_recorder(cfg: dict | None) -> bool:
+    """Snapshot Recorder EA dibutuhkan bila source recorder_ea atau floating.mode=recorder."""
+    floating = (cfg or {}).get("floating") or {}
+    return configured_source(cfg) == SOURCE_RECORDER or floating.get("mode") == "recorder"
+
+
 def resolve_source(cfg: dict | None, *, deals_path: str | None = None) -> dict[str, Any]:
     """Tentukan sumber efektif: {source, notice, mt5}."""
     source = configured_source(cfg)
     status = check_mt5_status()
     if source == SOURCE_FILE:
-        return {"source": SOURCE_FILE, "notice": None, "mt5": status}
+        return {"source": SOURCE_FILE, "notice": None, "mt5": status, "recorder": wants_recorder(cfg)}
     if source == SOURCE_RECORDER:
         if deals_path:
             return {
@@ -62,14 +68,15 @@ def resolve_source(cfg: dict | None, *, deals_path: str | None = None) -> dict[s
     if source != SOURCE_MT5:
         raise ValueError(f"connector.source tidak dikenal: {source}")
     if status["available"]:
-        return {"source": SOURCE_MT5, "notice": None, "mt5": status}
+        return {"source": SOURCE_MT5, "notice": None, "mt5": status, "recorder": wants_recorder(cfg)}
     if deals_path:
         return {
             "source": SOURCE_FILE,
             "notice": f"MT5 tidak tersedia ({status['detail']}); memakai berkas CSV: {deals_path}",
             "mt5": status,
+            "recorder": wants_recorder(cfg),
         }
-    return {"source": SOURCE_MT5, "notice": None, "mt5": status}
+    return {"source": SOURCE_MT5, "notice": None, "mt5": status, "recorder": wants_recorder(cfg)}
 
 
 def history_window(cfg: dict | None, now=None) -> tuple[pd.Timestamp, pd.Timestamp]:

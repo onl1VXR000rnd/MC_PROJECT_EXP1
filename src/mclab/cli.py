@@ -144,6 +144,7 @@ def cmd_run(args) -> int:
                 schema,
                 n_paths=n_paths,
                 balance_now=loaded["balance_now"],
+                recorder=loaded.get("recorder"),
             )
         write_report(rep, out_path)
         print(report_text_summary(rep))

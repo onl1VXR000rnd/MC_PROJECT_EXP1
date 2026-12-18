@@ -33,11 +33,12 @@ _BUCKET_RULE = {"1D": "1D", "4H": "4h", "1H": "1h"}
 
 
 def _forecast_block(bars, eff, symbol, seed):
-    from mclab.forecast.fan import forecast_fan
+    from mclab.forecast.fan import forecast_fan, forecast_setups
 
     if not eff["forecast"]["enabled"]:
         return {
             "status": "NOT_AVAILABLE",
+            "drift_source": eff["forecast"]["drift_source"],
             "note": "forecast.enabled=false; report ini murni estimasi risiko",
         }
     bars_per_day = TF_BARS_PER_DAY.get(eff["timeframe"], 96)
@@ -56,6 +57,45 @@ def _forecast_block(bars, eff, symbol, seed):
     status = (
         "NOT_AVAILABLE" if hrow.get("p_up_last") is None else ("OK" if skill_state == "DEMONSTRATED" else "DEGRADED")
     )
+    setups, setup_meta = {}, None
+    if hrow.get("p_up_last") is not None:
+        hist = (
+            bars.sort_values("time").reset_index(drop=True) if "time" in bars.columns else bars.reset_index(drop=True)
+        )
+        if "symbol" in hist.columns and (hist["symbol"] == symbol).any():
+            hist = hist[hist["symbol"] == symbol].reset_index(drop=True)
+        close = hist["close"].to_numpy(float)
+        ret = np.diff(np.log(close))
+        ret = ret[np.isfinite(ret)]
+        if len(ret):
+            sigma_step = float(np.std(ret[-min(len(ret), 500) :]))
+            entry = float(close[-1])
+            band = sigma_step * float(np.sqrt(primary))
+            if np.isfinite(band) and band > 0 and entry > 0:
+                tp_r, sl_r = float(1.5 * band), float(band)
+                slippage = float(eff["forecast"]["costs"]["slippage_price"] or 0.0)
+                cost_r = float(slippage / (entry * sl_r)) if entry * sl_r > 0 else 0.0
+                setups = forecast_setups(
+                    float(hrow["p_up_last"]),
+                    float(hrow["p_ref_last"]),
+                    sigma_step,
+                    entry,
+                    tp_r,
+                    sl_r,
+                    cost_r=cost_r,
+                    n_paths=1000,
+                    steps=primary,
+                    seed=seed,
+                )
+                setup_meta = {
+                    "entry": entry,
+                    "sigma_step": sigma_step,
+                    "steps": primary,
+                    "tp_r": tp_r,
+                    "sl_r": sl_r,
+                    "cost_r": cost_r,
+                    "note": "1R = 1 band sigma horizon utama; TP = 1,5R; EV dikurangi kontrol drift nol",
+                }
     return {
         "status": status,
         "symbol": symbol,
@@ -69,7 +109,8 @@ def _forecast_block(bars, eff, symbol, seed):
         "signal": (
             {"p_up": hrow["p_up_last"], "p_ref": hrow["p_ref_last"]} if hrow.get("p_up_last") is not None else None
         ),
-        "setups": {},
+        "setups": setups,
+        "setup_assumption": setup_meta,
         "fan": fan,
     }
 

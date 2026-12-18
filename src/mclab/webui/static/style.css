@@ -144,6 +144,41 @@ pre {
   text-transform: uppercase;
   white-space: nowrap;
 }
+.top__preset {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.top__preset-label {
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.06em;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.top__preset-select {
+  min-height: 28px;
+  max-width: 100%;
+  padding: 0 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+}
+
+.top__preset-note {
+  flex: 1 1 100%;
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  color: var(--text-3);
+}
+
 .top__addr {
   font-family: var(--font-mono);
   font-size: var(--fs-mono);

@@ -108,6 +108,7 @@ const state = {
   schema: { loading: true, data: null, error: null },
   status: { state: "IDLE", job_id: null, config_hash: null, error: null },
   level: "basic",
+  presetId: "",
   validation: {
     loading: false,
     checked: false,
@@ -185,6 +186,7 @@ function controlFor(p) {
       name: p.key,
       "data-control": p.key,
       "data-type": p.type,
+      "data-enum-number": String((p.choices || []).some((c) => typeof c === "number")),
     });
     const choices = p.choices || [];
     const def = p.default === null || p.default === undefined ? "" : String(p.default);
@@ -376,7 +378,7 @@ function collectConfig() {
     }
     const raw = el.value;
     if (raw === "" || raw === null || raw === undefined) continue;
-    if (type === "int" || type === "float") {
+    if (type === "int" || type === "float" || (type === "enum" && el.getAttribute("data-enum-number") === "true")) {
       const num = Number(raw);
       setNested(cfg, key, Number.isNaN(num) ? raw : num);
     } else if (type === "int_list" || type === "float_list") {
@@ -407,6 +409,60 @@ function renderFieldStates() {
       else control.removeAttribute("aria-invalid");
     }
   }
+}
+
+function renderPresetOptions() {
+  const sel = document.getElementById("preset-select");
+  const note = document.getElementById("preset-note");
+  if (!sel || !note) return;
+  const presets = (state.schema.data && state.schema.data.presets) || [];
+  const wanted = [""].concat(presets.map((preset) => preset.id)).join("|");
+  if (sel.getAttribute("data-presets") !== wanted) {
+    const options = [create("option", { value: "" }, "— customization —")];
+    for (const preset of presets) options.push(create("option", { value: preset.id }, preset.label));
+    sel.replaceChildren(...options);
+    sel.setAttribute("data-presets", wanted);
+  }
+  const current = presets.find((preset) => preset.id === state.presetId);
+  if (!current) state.presetId = "";
+  sel.value = state.presetId;
+  note.textContent = current ? current.description : "Pilih preset untuk mengisi semua parameter sekaligus (tetap bisa diubah manual).";
+}
+
+function applyPreset(id) {
+  const schema = state.schema.data;
+  if (!schema) return;
+  const preset = (schema.presets || []).find((item) => item.id === id);
+  state.presetId = preset ? preset.id : "";
+  renderPresetOptions();
+  if (!preset) return;
+  for (const p of schema.params || []) {
+    const el = document.getElementById(fieldId(p.key));
+    if (!el) continue;
+    const value = preset.values[p.key];
+    if (p.control === "dropdown") {
+      const dd = el.closest(".dd");
+      const val = value === null || value === undefined ? "" : String(value);
+      el.value = val;
+      const span = dd.querySelector(".dd__value");
+      if (span) span.textContent = val === "" ? "—" : val;
+      for (const o of dd.querySelectorAll(".dd__opt")) {
+        o.setAttribute("aria-selected", o.getAttribute("data-value") === val ? "true" : "false");
+      }
+    } else if (p.control === "toggle") {
+      const on = Boolean(value);
+      el.setAttribute("aria-checked", on ? "true" : "false");
+      el.setAttribute("data-on", on ? "true" : "false");
+      const lbl = el.querySelector(".toggle__label");
+      if (lbl) lbl.textContent = on ? "ON" : "OFF";
+    } else if (Array.isArray(value)) {
+      el.value = value.join(", ");
+    } else {
+      el.value = value === null || value === undefined ? "" : String(value);
+    }
+  }
+  refreshInactive();
+  validateNow();
 }
 
 function renderLevel() {
@@ -466,6 +522,8 @@ function renderSseAndOffline() {
   for (const el of document.querySelectorAll("#form .input, #form .dd__btn, #form .toggle")) {
     el.disabled = offline || running;
   }
+  const presetSel = document.getElementById("preset-select");
+  if (presetSel) presetSel.disabled = offline || running || !state.schema.data;
   const offlineNote = document.querySelectorAll(".panel__title");
   for (const title of offlineNote) {
     const base = title.getAttribute("data-base") || title.textContent.replace(/ \(tidak terbarui\)$/, "");
@@ -665,21 +723,47 @@ function renderForecast() {
     return;
   }
   const fc = f.data || {};
-  const status = fc.status || fc.directional_skill?.status || "NOT_AVAILABLE";
+  const skill = fc.directional_skill || {};
+  const status = fc.status || skill.status || "NOT_AVAILABLE";
   if (status === "NOT_AVAILABLE" && !f.data) {
     host.replaceChildren(create("p", { className: "empty" }, "Forecast belum tersedia untuk job ini."));
     return;
   }
+  const badgeClass = status === "OK" ? " report__badge--ok" : status === "DEGRADED" ? " report__badge--warn" : "";
   const box = create("div", { className: "report" });
   const row = create("div", { className: "report__row" });
-  row.appendChild(create("span", { className: "report__label" }, "directional_skill.status"));
-  row.appendChild(create("span", { className: "report__badge" + (status === "NOT_AVAILABLE" ? "" : " report__badge--warn") }, show(status)));
+  row.appendChild(create("span", { className: "report__label" }, "status forecast"));
+  row.appendChild(create("span", { className: "report__badge" + badgeClass }, show(status)));
   box.appendChild(row);
-  addReportRow(box, "p_up", pick(fc, ["directional_skill", "p_up"]) ?? fc.p_up);
-  addReportRow(box, "p_ref", pick(fc, ["directional_skill", "p_ref"]) ?? fc.p_ref);
-  addReportRow(box, "ev_net_r_stress", pick(fc, ["directional_skill", "ev_net_r_stress"]) ?? fc.ev_net_r_stress);
+  addReportRow(box, "label drift", fc.drift_source);
+  addReportRow(box, "skill arah", skill.status ?? fc.skill_status);
+  addReportRow(box, "alasan skill", Array.isArray(skill.reasons) ? skill.reasons.join(", ") : skill.reasons);
+  const sig = fc.signal || {};
+  addReportRow(box, "p_up", sig.p_up ?? skill.p_up ?? fc.p_up);
+  addReportRow(box, "p_ref", sig.p_ref ?? skill.p_ref ?? fc.p_ref);
+  const setups = fc.setups || {};
+  const sides = Object.keys(setups);
+  for (const side of sides) {
+    const s = setups[side] || {};
+    addReportRow(box, "setup " + side + " ev_net_r_stress", s.ev_net_r_stress);
+    addReportRow(box, "setup " + side + " ev_net_r", s.ev_net_r);
+    addReportRow(box, "setup " + side + " p_tp / p_sl", show(s.p_tp) + " / " + show(s.p_sl));
+  }
+  if (!sides.length) addReportRow(box, "EV/setup", "BELUM ADA (forecast nonaktif atau data belum cukup)");
   addReportRow(box, "alasan WAIT", pick(fc, ["gate", "wait_reason"]) ?? fc.wait_reason);
   addReportRow(box, "peringatan label", Array.isArray(fc.labels) ? fc.labels.join(", ") : fc.labels);
+  const horizons = Array.isArray(pick(fc, ["fan", "horizons"])) ? fc.fan.horizons : [];
+  for (const h of horizons) {
+    const parts = [
+      "h=" + show(h.horizon_bars) + " bar",
+      "p_up " + show(h.p_up_last),
+      "p_ref " + show(h.p_ref_last),
+      "skill " + show(h.status),
+    ];
+    if (Array.isArray(h.reasons) && h.reasons.length) parts.push(h.reasons.join(", "));
+    box.appendChild(create("p", { className: "report__summary" }, parts.join(" | ")));
+  }
+  if (fc.note) box.appendChild(create("p", { className: "report__summary" }, fc.note));
   if (!f.data) {
     box.appendChild(create("p", { className: "empty" }, "Forecast belum tersedia untuk job ini."));
   }
@@ -688,6 +772,7 @@ function renderForecast() {
 
 function renderAll() {
   renderForm();
+  renderPresetOptions();
   renderLevel();
   renderFieldStates();
   renderStatus();
@@ -1138,6 +1223,7 @@ function installListeners() {
       }
     });
   }
+  document.getElementById("preset-select").addEventListener("change", (e) => applyPreset(e.target.value));
   document.getElementById("level-seg").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-level]");
     if (!btn) return;

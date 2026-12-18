@@ -148,6 +148,109 @@ def _adapt_validator(validate_fn):
     return lambda cfg, schema: validate_fn(cfg, schema)
 
 
+_LEDGER_BASE = {
+    "symbol": "XAUUSD",
+    "engine.mode": "ledger",
+    "connector.source": "mt5_api",
+    "account.reference_capital": 10000.0,
+    "sizing.mode": "FIX_LOT",
+    "sizing.fix_lot.value": 0.10,
+    "sizing.dynamic_scope": "fixed_lot_counterfactual",
+    "question.x_pct": 20.0,
+    "question.horizon.value": 120,
+    "question.horizon.unit": "days",
+    "simulation.generator": "time_block",
+    "simulation.bucket": "1D",
+    "floating.mode": "off",
+    "edge.policy": "shrink",
+    "seed": 20261204,
+    "forecast.enabled": False,
+}
+
+_PRICE_BASE = {
+    "symbol": "XAUUSD",
+    "engine.mode": "price",
+    "connector.source": "mt5_api",
+    "account.reference_capital": 10000.0,
+    "question.x_pct": 20.0,
+    "question.horizon.value": 120,
+    "question.horizon.unit": "days",
+    "simulation.bucket": "1D",
+    "floating.mode": "off",
+    "vol_model.model": "garch",
+    "vol_model.distribution": "t",
+    "mode_p.drift": 0.0,
+    "edge.policy": "shrink",
+    "seed": 20261204,
+    "forecast.enabled": False,
+}
+
+STRATEGY_PRESETS = (
+    {
+        "id": "ledger_fixed_lot",
+        "label": "Ledger — Lot Tetap (Konservatif)",
+        "description": (
+            "Mode L dari riwayat deal dengan lot tetap 0,10 dan floating dimatikan; modal referensi 10.000 (sesuaikan)."
+        ),
+        "overrides": dict(_LEDGER_BASE),
+    },
+    {
+        "id": "ledger_dynamic_as_traded",
+        "label": "Ledger — Lot Dinamis (As-Traded)",
+        "description": "Mode L mengikuti lot historis apa adanya (DYNAMIC_LOT as_traded); floating dimatikan.",
+        "overrides": {
+            **_LEDGER_BASE,
+            "sizing.mode": "DYNAMIC_LOT",
+            "sizing.dynamic_scope": "as_traded",
+        },
+    },
+    {
+        "id": "ledger_recorder_float",
+        "label": "Ledger — Floating Recorder EA",
+        "description": (
+            "Mode L + drawdown mengambang MTM dari snapshot Recorder EA di folder data "
+            "(bucket 1D); lot dinamis as_traded."
+        ),
+        "overrides": {
+            **_LEDGER_BASE,
+            "connector.source": "recorder_ea",
+            "sizing.mode": "DYNAMIC_LOT",
+            "sizing.dynamic_scope": "as_traded",
+            "floating.mode": "recorder",
+        },
+    },
+    {
+        "id": "price_fhs_garch",
+        "label": "Harga Sintetis — FHS-GARCH-t",
+        "description": "Mode P: return bar disintesis dengan FHS-GARCH-t (butuh bars CSV atau MT5); tanpa forecast.",
+        "overrides": dict(_PRICE_BASE),
+    },
+    {
+        "id": "price_forecast_research",
+        "label": "Harga Sintetis + Forecast (Riset Mode F)",
+        "description": (
+            "Mode P + forecast arah aktif dengan biaya slippage 0,3; status klaim tetap mengikuti bukti walk-forward."
+        ),
+        "overrides": {
+            **_PRICE_BASE,
+            "forecast.enabled": True,
+            "forecast.source": "model",
+            "forecast.primary_horizon_days": 1,
+            "forecast.horizons_days": [1, 3, 5],
+            "forecast.costs.slippage_price": 0.3,
+        },
+    },
+)
+
+
+def _preset_values(schema: dict, overrides: dict) -> dict:
+    keys = {p["key"] for p in schema["params"]}
+    unknown = sorted(set(overrides) - keys)
+    if unknown:
+        raise ValueError(f"preset memuat key di luar skema: {unknown}")
+    return {p["key"]: overrides.get(p["key"], p.get("default")) for p in schema["params"]}
+
+
 def build_schema_view(schema: dict, validate_fn) -> dict:
     """View model turunan dari skema tunggal (CR-2026-12-18-04)."""
     defaults = _default_config(schema)
@@ -177,6 +280,15 @@ def build_schema_view(schema: dict, validate_fn) -> dict:
         "sections": [{"id": sid, "title": title, "order": SECTION_ORDER[sid]} for sid, title in SECTIONS],
         "params": params,
         "rules": schema.get("rules", []),
+        "presets": [
+            {
+                "id": pr["id"],
+                "label": pr["label"],
+                "description": pr["description"],
+                "values": _preset_values(schema, pr["overrides"]),
+            }
+            for pr in STRATEGY_PRESETS
+        ],
     }
 
 
@@ -583,7 +695,13 @@ def make_pipeline_job(deals_path, bars_path, schema):
         if loaded["notice"]:
             emit("LOADING_DATA", pct=6, msg=loaded["notice"])
         return run_ledger_pipeline(
-            loaded["deals"], loaded["bars"], cfg, schema, balance_now=loaded["balance_now"], emit=emit
+            loaded["deals"],
+            loaded["bars"],
+            cfg,
+            schema,
+            balance_now=loaded["balance_now"],
+            emit=emit,
+            recorder=loaded.get("recorder"),
         )
 
     return job
