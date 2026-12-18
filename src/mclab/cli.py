@@ -34,6 +34,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--bars", default=None, help="path to bars.csv (optional; needed for floating estimate_m15)")
     p_run.add_argument("--schema", default=None, help="path to param_schema.json (default: schemas/param_schema.json)")
     p_run.add_argument("--out", required=True, help="path to output report.json")
+    p_run.add_argument(
+        "--generator",
+        default="fhs",
+        choices=["fhs", "shuffle", "iid", "stationary_bootstrap"],
+        help="Mode P return generator",
+    )
     p_run.add_argument("--paths", type=int, default=None, help="override simulation.n_paths_total")
     p_run.add_argument(
         "--balance-now", type=float, default=None, help="live account balance for reference-capital hint"
@@ -118,14 +124,27 @@ def cmd_run(args) -> int:
             raise ValueError(f"config tidak valid: {json.dumps(v['errors'])}")
         loaded = load_inputs(eff, deals_path=args.deals, bars_path=args.bars, balance_now=args.balance_now)
         n_paths = args.paths or eff["simulation"]["n_paths_total"]
-        rep = run_ledger_pipeline(
-            loaded["deals"],
-            loaded["bars"],
-            cfg,
-            schema,
-            n_paths=n_paths,
-            balance_now=loaded["balance_now"],
-        )
+        if eff["engine"]["mode"] == "price":
+            from mclab.pipeline_price import run_price_pipeline
+
+            rep = run_price_pipeline(
+                loaded["deals"],
+                loaded["bars"],
+                cfg,
+                schema,
+                n_paths=n_paths,
+                balance_now=loaded["balance_now"],
+                generator=getattr(args, "generator", "fhs"),
+            )
+        else:
+            rep = run_ledger_pipeline(
+                loaded["deals"],
+                loaded["bars"],
+                cfg,
+                schema,
+                n_paths=n_paths,
+                balance_now=loaded["balance_now"],
+            )
         write_report(rep, out_path)
         print(report_text_summary(rep))
         jr.done(msg=f"report -> {out_path}")
@@ -147,16 +166,19 @@ def cmd_validate_config(args) -> int:
 
 
 def cmd_gate(args) -> int:
+    from mclab.thresholds import load_thresholds
+
     rep = _load_json(args.report)
     live = _load_json(args.live)
+    thr = load_thresholds()  # hash/kedaluwarsa salah => gagal keras
     if args.rules == "v0.4":
         from mclab.gate.v04 import evaluate_gate_v04
 
-        res = evaluate_gate_v04(rep, live)
+        res = evaluate_gate_v04(rep, live, rules_f=thr["values"]["gate_v04"], risk_rules=thr["values"]["gate_v03"])
     else:
         from mclab.gate.v03 import evaluate_gate
 
-        res = evaluate_gate(rep, live)
+        res = evaluate_gate(rep, live, thr["values"]["gate_v03"])
     print(json.dumps(res, ensure_ascii=False, indent=2))
     return 0
 
