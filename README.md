@@ -30,4 +30,4 @@ mclab bench
 
 Preview statis dibangun ulang dengan `.venv/bin/python scripts/build_preview.py` (atau `python` di `.venv`).
 
-Dokumen pegangan: `docs/prd/PRD-00 Master.md`, lalu `docs/prd/PRD-Mx ...`.
+Dokumen pegangan: `docs/prd/PRD-00 Master.md`, lalu `docs/prd/PRD-Mx ...`. Rencana finalisasi M3–M6 (VETO pemilik): `docs/prd/PRD-Final Scope Plan.md`.
