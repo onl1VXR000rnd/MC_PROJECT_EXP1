@@ -26,6 +26,7 @@ BARS_CANDIDATES = ("data/bars.csv", "bars.csv")
 DEALS_GLOBS = ("data/deals*.csv",)
 BARS_GLOBS = ("data/bars*.csv",)
 RUNTIME_IMPORTS = "import mclab, numpy, scipy, pandas, arch"
+MT5_PACKAGE = "MetaTrader5"
 
 
 def venv_python(venv_dir=None):
@@ -87,10 +88,34 @@ def deps_ok(python):
     return result.returncode == 0
 
 
+def mt5_package_ok(python):
+    """True bila .venv sudah melihat paket MetaTrader5 (selalu True di luar Windows)."""
+    if os.name != "nt":
+        return True
+    probe = "import importlib.util; raise SystemExit(0 if importlib.util.find_spec('MetaTrader5') else 1)"
+    result = subprocess.run([str(python), "-c", probe], cwd=REPO_ROOT, capture_output=True)
+    return result.returncode == 0
+
+
+def ensure_mt5_package(python):
+    """Pasang MetaTrader5 ke .venv bila belum ada; lab tetap jalan tanpa itu (fallback CSV)."""
+    if mt5_package_ok(python):
+        return
+    print("Memasang paket MetaTrader5 ke .venv (butuh internet, hanya sekali)...", flush=True)
+    result = subprocess.run([str(python), "-m", "pip", "install", MT5_PACKAGE], cwd=REPO_ROOT)
+    if result.returncode != 0 or not mt5_package_ok(python):
+        print(
+            "Peringatan: paket MetaTrader5 gagal dipasang - lab lanjut dengan berkas CSV. "
+            f"Coba manual: {python} -m pip install {MT5_PACKAGE}",
+            flush=True,
+        )
+
+
 def ensure_environment():
     """Return a Python from .venv with runtime dependencies installed, creating it if needed."""
     vpy = venv_python()
     if vpy.is_file() and deps_ok(vpy):
+        ensure_mt5_package(vpy)
         return vpy
     if sys.version_info < MIN_PYTHON:
         raise RuntimeError(
@@ -107,6 +132,7 @@ def ensure_environment():
             "Gagal memasang dependensi. Pastikan internet aktif lalu jalankan lagi. "
             f"Jika tetap gagal, hapus folder .venv lalu jalankan ulang (perintah manual: {vpy} -m pip install -e .)."
         )
+    ensure_mt5_package(vpy)
     return vpy
 
 

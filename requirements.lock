@@ -6,6 +6,8 @@ pandas==3.0.5
 arch==9.0.0
 pytest==9.1.1
 ruff==0.17.7
+# opsional konektor MT5 (M3): hanya terpasang di Windows (paket tak punya wheel untuk OS lain)
+MetaTrader5==5.0.6231; sys_platform == "win32"
 # opsional WebUI (PRD-00 §4: hanya untuk uji M2)
 playwright==1.64.1
 greenlet==3.5.6

@@ -115,3 +115,24 @@ def test_old_python_without_venv_reports_clear_error(tmp_path, monkeypatch):
         assert "Python 99.0+ dibutuhkan" in str(exc)
     else:
         raise AssertionError("RuntimeError expected")
+
+
+def test_ensure_mt5_package_installs_into_venv_when_missing(monkeypatch):
+    installed = []
+
+    def fake_run(cmd, **kwargs):
+        installed.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(start, "mt5_package_ok", lambda py: bool(installed))
+    monkeypatch.setattr(start.subprocess, "run", fake_run)
+    start.ensure_mt5_package(start.venv_python())
+    assert installed and installed[0][-2:] == ["install", "MetaTrader5"]
+
+
+def test_ensure_mt5_package_skips_when_present(monkeypatch):
+    def fail_run(*args, **kwargs):
+        raise AssertionError("subprocess must not run when the package is already present")
+
+    monkeypatch.setattr(start.subprocess, "run", fail_run)
+    start.ensure_mt5_package(start.venv_python())

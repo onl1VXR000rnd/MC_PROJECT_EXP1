@@ -28,7 +28,8 @@ def check_mt5_status() -> dict[str, Any]:
             "available": False,
             "platform": platform,
             "package_installed": False,
-            "detail": "paket MetaTrader5 belum terpasang (jalankan: pip install MetaTrader5)",
+            "detail": "paket MetaTrader5 belum terpasang di .venv ini "
+            "(jalankan: .venv\\Scripts\\python.exe -m pip install MetaTrader5)",
         }
     return {
         "available": True,
