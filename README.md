@@ -30,4 +30,4 @@ mclab bench
 
 Preview statis dibangun ulang dengan `.venv/bin/python scripts/build_preview.py` (atau `python` di `.venv`).
 
-Dokumen pegangan: `docs/prd/PRD-00 Master.md`, lalu `docs/prd/PRD-Mx ...`. Rencana finalisasi M3–M6 (VETO pemilik): `docs/prd/PRD-Final Scope Plan.md`.
+Dokumen pegangan: `docs/prd/PRD-00 Master.md`, lalu `docs/prd/PRD-Mx ...`. Rencana finalisasi M3–M6 (VETO pemilik): `docs/prd/PRD-Final Scope Plan.md`. Status gelombang W0–W6 dan sisa pekerjaan milik pemilik: `docs/progress-M3-M6.md`; ambang beku v1: `thresholds/frozen-v1.json` (CR: `docs/cr/CR-2026-12-18-thresholds-v1.md`).
