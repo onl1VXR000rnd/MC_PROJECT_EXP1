@@ -111,3 +111,17 @@ def test_cli_run_price_mode_and_gate(tmp_path):
         encoding="utf-8",
     )
     assert main(["gate", str(out), "--live", str(live), "--rules", "v0.4"]) == 0
+
+
+def test_price_pipeline_without_capital_derives_from_deals_and_is_deterministic():
+    deals, bars = _inputs()
+    cfg = {
+        "symbol": "XAUUSD",
+        "engine": {"mode": "price"},
+        "connector": {"source": "file_import"},
+        "floating": {"mode": "off"},
+    }
+    a = run_price_pipeline(deals, bars, cfg, load_schema(), n_paths=150, generator="shuffle")
+    b = run_price_pipeline(deals, bars, cfg, load_schema(), n_paths=150, generator="shuffle")
+    assert a["results"] == b["results"]
+    assert a["ledger"]["balance_operations"]["reference_capital"]["source"] == "deals_net_deposits"

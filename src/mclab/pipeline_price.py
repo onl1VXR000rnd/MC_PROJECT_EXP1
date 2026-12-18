@@ -161,14 +161,21 @@ def run_price_pipeline(
     ref_lot = 1.0
     k_eval = lot_to_k(eval_lot, ref_lot)
     cap_cfg = eff["account"]["reference_capital"]
-    sug = (
-        suggest_reference_capital(balance_now, deals)
-        if balance_now is not None
-        else {"value": None, "reason": "balance_now_not_given"}
-    )
+    if balance_now is not None:
+        sug = suggest_reference_capital(balance_now, deals)
+    elif bal["total_deposits"] > bal["total_withdrawals"]:
+        sug = {
+            "value": float(bal["total_deposits"] - bal["total_withdrawals"]),
+            "reason": "deals_net_deposits",
+        }
+    else:
+        closed = deals[deals["type"] != 2]
+        realized = closed[["profit", "commission", "swap", "fee"]].sum(axis=1).cumsum()
+        dd = float((realized.cummax().clip(lower=0) - realized).max()) if len(realized) else 0.0
+        sug = {"value": max(1.0, dd), "reason": "estimated_from_realized_drawdown"}
     capital = cap_cfg if cap_cfg else sug["value"]
     if capital is None:
-        raise ValueError("modal referensi wajib diisi manual (atau --balance-now)")
+        raise ValueError("modal referensi tidak dapat diturunkan dari data; isi account.reference_capital")
 
     if emit:
         emit("SIMULATING", pct=30, msg=f"price model {generator}")
