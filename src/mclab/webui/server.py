@@ -1,0 +1,494 @@
+"""WebUI control panel server (FINAL 16.7-16.8; PRD-M2 FR-M2-01..07).
+
+Stdlib only: ThreadingHTTPServer on 127.0.0.1, no chart/library, no trading
+functions. All validation and simulation decisions stay on the server; the
+browser only renders what the API returns.
+"""
+
+from __future__ import annotations
+
+import json
+import queue
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from mclab.report.journal import END_STAGES, JobJournal, new_job_id, read_journal
+from mclab.report.writer import report_text_summary, write_report
+
+DEFAULT_PORTS = tuple(range(8008, 8019))
+HOSTS = ("127.0.0.1", "localhost")
+MAX_BODY = 1_000_000
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+ASSETS = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/static/index.html": ("index.html", "text/html; charset=utf-8"),
+    "/static/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/static/app.js": ("app.js", "text/javascript; charset=utf-8"),
+}
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+        "img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+    ),
+}
+
+SECTIONS = (
+    ("DATA", "Data dan akun"),
+    ("STRATEGI", "Identitas strategi"),
+    ("LOT", "Sizing / lot"),
+    ("PERTANYAAN", "Pertanyaan risiko"),
+    ("SIMULASI", "Simulasi"),
+    ("FLOATING_WAKTU", "Drawdown mengambang & waktu server"),
+    ("MODEL_HARGA", "Model harga (Mode P)"),
+    ("EDGE", "Kebijakan edge"),
+    ("KOMPUTASI", "Komputasi & validitas"),
+    ("DETEKSI", "Deteksi sizing (ambang sementara)"),
+    ("FORECAST", "Forecast (Mode F)"),
+)
+SECTION_ORDER = {sid: i + 1 for i, (sid, _) in enumerate(SECTIONS)}
+SECTION_TITLES = dict(SECTIONS)
+
+_KEY_SECTIONS = {
+    "DATA": {
+        "symbol",
+        "engine.mode",
+        "timeframe",
+        "history.lookback_days",
+        "connector.source",
+        "account.mode",
+        "account.reference_capital",
+    },
+    "LOT": {"sizing.mode", "sizing.fix_lot.value", "sizing.dynamic_scope"},
+}
+
+_PREFIX_SECTIONS = (
+    ("sizing.detect.", "DETEKSI"),
+    ("strategy.", "STRATEGI"),
+    ("pooling.", "STRATEGI"),
+    ("tags.", "STRATEGI"),
+    ("question.", "PERTANYAAN"),
+    ("simulation.", "SIMULASI"),
+    ("floating.", "FLOATING_WAKTU"),
+    ("server_time.", "FLOATING_WAKTU"),
+    ("vol_model.", "MODEL_HARGA"),
+    ("evt.", "MODEL_HARGA"),
+    ("mode_p.", "MODEL_HARGA"),
+    ("edge.", "EDGE"),
+    ("compute.", "KOMPUTASI"),
+    ("validity.", "KOMPUTASI"),
+    ("forecast.", "FORECAST"),
+)
+
+
+def _section_for(key: str) -> str:
+    for sid, keys in _KEY_SECTIONS.items():
+        if key in keys:
+            return sid
+    if key == "seed":
+        return "SIMULASI"
+    for prefix, sid in _PREFIX_SECTIONS:
+        if key.startswith(prefix):
+            return sid
+    raise ValueError(f"schema key tidak terpetakan ke seksi: {key}")
+
+
+def _control_for(ptype: str) -> str:
+    if ptype == "enum":
+        return "dropdown"
+    if ptype == "bool":
+        return "toggle"
+    if ptype in ("int", "float"):
+        return "number"
+    if ptype in ("int_list", "float_list"):
+        return "list"
+    return "text"
+
+
+def _set_path(cfg: dict, key: str, value) -> None:
+    cur = cfg
+    parts = key.split(".")
+    for part in parts[:-1]:
+        cur = cur.setdefault(part, {})
+    cur[parts[-1]] = value
+
+
+def _default_config(schema: dict) -> dict:
+    cfg: dict = {}
+    for p in schema["params"]:
+        _set_path(cfg, p["key"], p.get("default"))
+    return cfg
+
+
+def build_schema_view(schema: dict, validate_fn) -> dict:
+    """View model turunan dari skema tunggal (CR-2026-12-18-04)."""
+    defaults = _default_config(schema)
+    v = validate_fn(defaults, schema)
+    ignored = set(v.get("ignored_inactive", []))
+    params = []
+    for p in schema["params"]:
+        key = p["key"]
+        section = _section_for(key)
+        warn = p.get("warn") or []
+        warn_msgs = [w.get("msg", "") if isinstance(w, dict) else str(w) for w in warn]
+        label = p.get("label", key)
+        wide = len(label) > 30 or any(len(m) > 44 for m in warn_msgs)
+        item = dict(p)
+        item.update(
+            control=_control_for(p["type"]),
+            section=section,
+            section_order=SECTION_ORDER[section],
+            wide=wide,
+            warn_msgs=warn_msgs,
+            help=p.get("help") or "",
+            active=key not in ignored,
+        )
+        params.append(item)
+    return {
+        "schema_version": schema.get("schema_version"),
+        "sections": [{"id": sid, "title": title, "order": SECTION_ORDER[sid]} for sid, title in SECTIONS],
+        "params": params,
+        "rules": schema.get("rules", []),
+    }
+
+
+def _host_ok(host_header: str | None) -> bool:
+    if not host_header:
+        return False
+    try:
+        host = urlsplit("//" + host_header).hostname
+    except ValueError:
+        return False
+    if host is not None:
+        host = host.lower()
+    return host in HOSTS
+
+
+class _AppState:
+    def __init__(self, journal_path, runs_dir):
+        self.lock = threading.Lock()
+        self.state = "IDLE"
+        self.job_id = None
+        self.config_hash = None
+        self.error = None
+        self.events: list[dict] = []
+        self.subscribers: list[queue.Queue] = []
+        self.report: dict | None = None
+        self.journal_path = Path(journal_path)
+        self.runs_dir = Path(runs_dir) if runs_dir else None
+
+
+def _make_server(schema, validate_fn, config_hash_fn, job_fn, journal_path, ports=None, runs_dir=None):
+    st = _AppState(journal_path, runs_dir)
+    view = build_schema_view(schema, validate_fn)
+
+    def sink(job_id):
+        def _sink(ev):
+            out = {
+                "stage": ev.get("stage"),
+                "pct": ev.get("pct"),
+                "msg": ev.get("msg"),
+                "job_id": job_id,
+            }
+            with st.lock:
+                st.events.append(out)
+                subs = list(st.subscribers)
+            for q in subs:
+                q.put(out)
+            if out["stage"] in END_STAGES:
+                for q in subs:
+                    q.put(None)
+
+        return _sink
+
+    def run_job(job_id, eff_cfg, cfg_hash):
+        from mclab.report.journal import Telemetry
+
+        telemetry = Telemetry(sink=sink(job_id))
+        jr = JobJournal(st.journal_path, config_hash=cfg_hash, symbol=eff_cfg.get("symbol"), job_id=job_id)
+
+        def emit(stage_or_event, pct=None, msg=None):
+            if isinstance(stage_or_event, dict):
+                telemetry.emit(stage_or_event.get("stage"), stage_or_event.get("pct"), stage_or_event.get("msg"))
+            else:
+                telemetry.emit(stage_or_event, pct, msg)
+
+        final = "FAILED"
+        final_msg = None
+        try:
+            result = job_fn(eff_cfg, emit)
+            if isinstance(result, dict) and result.get("schema_version"):
+                summary = report_text_summary(result)
+                if st.runs_dir is not None:
+                    st.runs_dir.mkdir(parents=True, exist_ok=True)
+                    write_report(result, st.runs_dir / f"webui-{job_id}.json")
+                entry = {
+                    "job_id": job_id,
+                    "summary": summary,
+                    "report": result,
+                    "forecast": result.get("forecast"),
+                }
+                with st.lock:
+                    st.report = entry
+            final = "DONE"
+        except BaseException as exc:  # fail loud and record it (NFR-04)
+            final_msg = f"{type(exc).__name__}: {exc}"
+        try:
+            if final == "DONE":
+                jr.done()
+            else:
+                jr.failed(final_msg or "job gagal tanpa pesan")
+        except BaseException as exc:
+            if final == "DONE":
+                final = "FAILED"
+                final_msg = f"journal: {type(exc).__name__}: {exc}"
+            else:
+                final_msg = f"{final_msg}; journal: {type(exc).__name__}: {exc}"
+        with st.lock:
+            st.state = final
+            st.error = final_msg
+        try:
+            telemetry.finish(final == "DONE", msg="selesai" if final == "DONE" else final_msg)
+        except BaseException as exc:
+            # Telemetry must still close SSE subscribers even if ordering fails.
+            with st.lock:
+                st.error = f"{final_msg or ''}; telemetry: {type(exc).__name__}: {exc}"
+                err = st.error
+            fallback = {"stage": final, "pct": 100 if final == "DONE" else None, "msg": err, "job_id": job_id}
+            with st.lock:
+                st.events.append(fallback)
+                subs = list(st.subscribers)
+            for q in subs:
+                q.put(fallback)
+                q.put(None)
+
+    def run_job_guard(job_id, eff_cfg, cfg_hash):
+        try:
+            run_job(job_id, eff_cfg, cfg_hash)
+        except BaseException as exc:  # never leave a job stuck in RUNNING
+            err = f"{type(exc).__name__}: {exc}"
+            fallback = {"stage": "FAILED", "pct": None, "msg": err, "job_id": job_id}
+            with st.lock:
+                st.state = "FAILED"
+                st.error = err
+                st.events.append(fallback)
+                subs = list(st.subscribers)
+            for q in subs:
+                q.put(fallback)
+                q.put(None)
+
+    class Handler(BaseHTTPRequestHandler):
+        server_version = "mclab-webui"
+        sys_version = ""
+
+        def log_message(self, format, *args):
+            return
+
+        def _headers(self, content_type, extra=None):
+            self.send_header("Content-Type", content_type)
+            for k, v in SECURITY_HEADERS.items():
+                self.send_header(k, v)
+            for k, v in (extra or {}).items():
+                self.send_header(k, v)
+
+        def _send_json(self, code, obj, extra=None):
+            body = json.dumps(obj, ensure_ascii=False, allow_nan=False).encode("utf-8")
+            self.send_response(code)
+            self._headers("application/json; charset=utf-8", {"Cache-Control": "no-store", **(extra or {})})
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _send_text(self, code, text, content_type, extra=None):
+            body = text.encode("utf-8")
+            self.send_response(code)
+            self._headers(content_type, extra)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _send_asset(self, path):
+            name, mime = ASSETS[path]
+            file_path = STATIC_DIR / name
+            if not file_path.is_file():
+                return self._send_json(404, {"error": "asset_missing"})
+            data = file_path.read_bytes()
+            self.send_response(200)
+            self._headers(mime, {"Cache-Control": "no-cache"})
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _send_sse(self):
+            q: queue.Queue = queue.Queue()
+            with st.lock:
+                replay = list(st.events) if st.state == "RUNNING" else []
+                st.subscribers.append(q)
+            self.close_connection = True
+            self.send_response(200)
+            self._headers("text/event-stream; charset=utf-8", {"Cache-Control": "no-cache", "Connection": "close"})
+            self.end_headers()
+
+            def write_event(ev):
+                self.wfile.write(f"data: {json.dumps(ev, ensure_ascii=False)}\n\n".encode())
+                self.wfile.flush()
+
+            try:
+                for ev in replay:
+                    write_event(ev)
+                    if ev.get("stage") in END_STAGES:
+                        return
+                while True:
+                    try:
+                        ev = q.get(timeout=10)
+                    except queue.Empty:
+                        self.wfile.write(b": ping\n\n")
+                        self.wfile.flush()
+                        continue
+                    if ev is None:
+                        return
+                    write_event(ev)
+                    if ev.get("stage") in END_STAGES:
+                        return
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                return
+            finally:
+                with st.lock:
+                    if q in st.subscribers:
+                        st.subscribers.remove(q)
+
+        def do_GET(self):
+            if not _host_ok(self.headers.get("Host")):
+                return self._send_json(403, {"error": "bad_host"})
+            parsed = urlsplit(self.path)
+            path = parsed.path
+            if path in ASSETS:
+                return self._send_asset(path)
+            if path == "/api/schema":
+                return self._send_json(200, view)
+            if path == "/api/status":
+                with st.lock:
+                    body = {
+                        "state": st.state,
+                        "job_id": st.job_id,
+                        "config_hash": st.config_hash,
+                        "error": st.error,
+                        "has_report": bool(st.report and st.report["job_id"] == st.job_id),
+                    }
+                return self._send_json(200, body)
+            if path == "/api/journal":
+                entries = read_journal(st.journal_path)
+                text = "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in entries)
+                return self._send_text(200, text, "application/x-ndjson; charset=utf-8", {"Cache-Control": "no-store"})
+            if path == "/api/report":
+                job_id = parse_qs(parsed.query).get("job_id", [None])[0]
+                with st.lock:
+                    entry = st.report if (st.report and (job_id is None or st.report["job_id"] == job_id)) else None
+                if entry is None:
+                    return self._send_json(404, {"error": "report_not_found", "job_id": job_id})
+                return self._send_json(200, entry)
+            if path == "/api/events":
+                return self._send_sse()
+            return self._send_json(404, {"error": "not_found"})
+
+        def do_POST(self):
+            if not _host_ok(self.headers.get("Host")):
+                return self._send_json(403, {"error": "bad_host"})
+            if self.headers.get("X-MC-Lab") != "1":
+                return self._send_json(403, {"error": "missing_header"})
+            path = urlsplit(self.path).path
+            try:
+                length = int(self.headers.get("Content-Length", "0") or 0)
+            except ValueError:
+                return self._send_json(400, {"error": "bad_content_length"})
+            if length > MAX_BODY:
+                return self._send_json(413, {"error": "body_too_large"})
+            raw = self.rfile.read(length) if length > 0 else b"{}"
+            try:
+                cfg = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                return self._send_json(400, {"error": "bad_json"})
+            if not isinstance(cfg, dict):
+                return self._send_json(400, {"error": "bad_json"})
+            res = validate_fn(cfg, schema)
+            if path == "/api/validate":
+                return self._send_json(200, res)
+            if path == "/api/inactive":
+                return self._send_json(200, {"ignored_inactive": res.get("ignored_inactive", [])})
+            if path == "/api/jobs":
+                if not res.get("ok"):
+                    return self._send_json(422, {**res, "error": "invalid_config"})
+                with st.lock:
+                    if st.state == "RUNNING":
+                        return self._send_json(409, {"error": "job_already_running", "job_id": st.job_id})
+                    job_id = new_job_id()
+                    eff = res["effective"]
+                    cfg_hash = config_hash_fn(eff)
+                    st.state = "RUNNING"
+                    st.job_id = job_id
+                    st.config_hash = cfg_hash
+                    st.error = None
+                    st.events = []
+                threading.Thread(target=run_job_guard, args=(job_id, eff, cfg_hash), daemon=True).start()
+                return self._send_json(202, {"job_id": job_id, "config_hash": cfg_hash})
+            return self._send_json(404, {"error": "not_found"})
+
+    class Server(ThreadingHTTPServer):
+        daemon_threads = True
+        allow_reuse_address = True
+
+    last_err = None
+    for port in ports or DEFAULT_PORTS:
+        try:
+            srv = Server(("127.0.0.1", port), Handler)
+            return srv, srv.server_address[1]
+        except OSError as exc:
+            last_err = exc
+    raise OSError(f"tidak ada port tersedia untuk WebUI: {last_err}")
+
+
+def make_server(schema, validate_fn, config_hash_fn, job_fn, journal_path, ports=None, runs_dir=None):
+    """Buat server WebUI lokal; mengembalikan (server, port)."""
+    return _make_server(schema, validate_fn, config_hash_fn, job_fn, journal_path, ports, runs_dir)
+
+
+def make_pipeline_job(deals_path, bars_path, schema):
+    """Job nyata WebUI: pipeline Mode L atas berkas deals/bars yang diberikan pemilik."""
+
+    def job(cfg, emit):
+        from mclab.data.connectors.file_import import load_bars_csv, load_deals_csv
+        from mclab.pipeline import run_ledger_pipeline
+
+        if not deals_path:
+            raise ValueError("WebUI: --deals belum diberikan; job tidak dapat dijalankan")
+        emit("LOADING_DATA", pct=5, msg=f"memuat deals {deals_path}")
+        deals = load_deals_csv(deals_path)
+        bars = load_bars_csv(bars_path) if bars_path else None
+        return run_ledger_pipeline(deals, bars, cfg, schema, emit=emit)
+
+    return job
+
+
+def run_webui(schema, deals_path=None, bars_path=None, port=None, runs_dir="runs", journal_path=None):
+    """Jalankan server WebUI sampai dihentikan (Ctrl+C)."""
+    from mclab.config.validator import validate_config
+    from mclab.core.hashing import config_hash
+
+    runs = Path(runs_dir)
+    journal = journal_path or (runs / "journal.jsonl")
+    ports = (port,) if port else DEFAULT_PORTS
+    job = make_pipeline_job(deals_path, bars_path, schema)
+    srv, bound = make_server(schema, validate_config, config_hash, job, journal, ports=ports, runs_dir=runs)
+    print(f"mclab webui: http://127.0.0.1:{bound}/")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        srv.server_close()
+    return bound

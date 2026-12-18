@@ -37,7 +37,7 @@ def test_porting_md_lists_every_golden_file():
 
 def test_porting_md_documents_approved_exceptions():
     text = (GOLDEN / "PORTING.md").read_text(encoding="utf-8")
-    assert "GX-01" in text and "GX-02" in text
+    assert "GX-01" in text and "GX-02" in text and "GX-03" in text
 
 
 def test_conftest_collect_ignore_matches_opened_slices():
@@ -54,10 +54,10 @@ def test_conftest_collect_ignore_matches_opened_slices():
         ):
             ignore = [e.value for e in node.value.elts if isinstance(e, ast.Constant)]
     for name in (
-        "test_webui.py",
         "test_addendum.py",
         "test_addendum_params.py",
         "test_addendum_power.py",
     ):
         assert name in ignore, f"later-milestone golden must stay ignored: {name}"
     assert "test_schema.py" not in ignore, "S6 opened test_schema.py"
+    assert "test_webui.py" not in ignore, "M2 opened test_webui.py"

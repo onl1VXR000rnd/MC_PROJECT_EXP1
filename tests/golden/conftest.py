@@ -6,8 +6,7 @@ must contain only test_webui.py (M2) and the three test_addendum*.py (M6).
 """
 
 collect_ignore = [
-    # Later milestones (stay ignored through M1):
-    "test_webui.py",       # M2 (WebUI)
+    # Later milestones (stay ignored through M2):
     "test_addendum.py",        # M6 (Mode F)
     "test_addendum_params.py", # M6 (Mode F)
     "test_addendum_power.py",  # M6 (Mode F)

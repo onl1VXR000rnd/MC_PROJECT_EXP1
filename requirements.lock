@@ -6,6 +6,10 @@ pandas==3.0.5
 arch==9.0.0
 pytest==9.1.1
 ruff==0.17.7
+# opsional WebUI (PRD-00 §4: hanya untuk uji M2)
+playwright==1.64.1
+greenlet==3.5.6
+pyee==14.0.0
 # transitive pins (resolved on Python 3.13.18, 2026-12-17)
 formulaic==1.2.2
 iniconfig==2.3.1

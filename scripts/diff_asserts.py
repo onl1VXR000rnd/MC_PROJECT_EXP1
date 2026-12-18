@@ -2,8 +2,8 @@
 """Compare golden files in tests/golden/ against the Reference Kit in reference/.
 
 Guarantees FR-M1-02 / AC-02.2: every `assert` line, seed literal and tolerance
-literal must be identical to the kit, except the two approved exceptions
-GX-01 and GX-02 (PRD-00 §7.3), which apply to test_pipeline.py only.
+literal must be identical to the kit, except the approved exceptions
+GX-01, GX-02 (test_pipeline.py) and GX-03 (test_webui.py; PRD-M2 / CR-2026-12-18-05).
 
 Exit code 0 = only allowed differences (or none); non-zero = violation list
 printed to stdout. Import lines and function wrappers are ignored by design.
@@ -33,6 +33,23 @@ APPROVED: dict[str, dict[str, str]] = {
         'subprocess.run([sys.executable, "pipeline.py", "config.json", "--out", "out_report.json"], check=True)': (
             'subprocess.run([sys.executable, "-m", "mclab", "run", "config.json", "--out", "out_report.json"],'
             " check=True)"
+        ),
+    },
+    "test_webui.py": {
+        # GX-03 (CR-2026-12-18-05): repo schema has 71 fields, not 47
+        'st, body = call("/api/schema"); assert st == 200 and len(json.loads(body)["params"]) == 47': (
+            'st, body = call("/api/schema"); assert st == 200 and len(json.loads(body)["params"]) == 71'
+            " # GX-03: 47 -> 71"
+        ),
+        "pg.select_option(\"#level\", \"advanced\"); assert vis() == n_adv": (
+            "pg.click('[data-level=\"advanced\"]'); assert vis() == n_adv"
+            " # GX-03: #level -> segmen [data-level]"
+        ),
+        'pg.select_option("#level", "expert"); assert vis() == 47': (
+            'pg.click(\'[data-level="expert"]\'); assert vis() == 71 # GX-03: 47 -> 71'
+        ),
+        "assert total == 47 and vis() == n_basic, (total, vis(), n_basic)": (
+            "assert total == 71 and vis() == n_basic, (total, vis(), n_basic) # GX-03: 47 -> 71"
         ),
     },
 }
@@ -119,11 +136,11 @@ def main() -> int:
         if not (GOLDEN_DIR / ref_file.name).exists():
             problems.append(f"{ref_file.name}: present in reference/ but missing from tests/golden/")
     if problems:
-        print("diff_asserts: VIOLATIONS (only GX-01 and GX-02 are approved):")
+        print("diff_asserts: VIOLATIONS (only GX-01, GX-02 and GX-03 are approved):")
         for p in problems:
             print(f"  - {p}")
         return 1
-    print("diff_asserts: OK (assert/seed/tolerance lines match the kit, except approved GX-01/GX-02)")
+    print("diff_asserts: OK (assert/seed/tolerance lines match the kit, except approved GX-01/GX-02/GX-03)")
     return 0
 
 

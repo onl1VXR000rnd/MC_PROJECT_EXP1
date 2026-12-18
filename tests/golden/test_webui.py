@@ -1,8 +1,10 @@
 import json, os, threading, time, urllib.request, urllib.error
-from snip_final import validate_config, config_hash
-from webui_server import make_server
+from mclab.config.validator import validate_config
+from mclab.core.hashing import config_hash
+from mclab.webui.server import make_server
 
-schema = json.load(open("param_schema.json", encoding="utf-8"))
+# GX-03: sumber skema memakai skema repo (71 field, mc-params/0.4.0), bukan salinan kit (47 field, 0.3.0)
+schema = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "schemas", "param_schema.json"), encoding="utf-8"))
 JOURNAL = "_journal_test.jsonl"
 if os.path.exists(JOURNAL):
     os.remove(JOURNAL)
@@ -34,7 +36,7 @@ H = {"Content-Type": "application/json", "X-MC-Lab": "1"}
 assert call("/api/validate", {"symbol": "X"}, {"Content-Type": "application/json"})[0] == 403      # tanpa header khusus
 assert call("/api/schema", host="evil.example.com")[0] == 403                                      # Host salah (DNS rebinding)
 # skema + validasi
-st, body = call("/api/schema"); assert st == 200 and len(json.loads(body)["params"]) == 47
+st, body = call("/api/schema"); assert st == 200 and len(json.loads(body)["params"]) == 71  # GX-03: 47 -> 71
 st, body = call("/api/validate", {"symbol": "XAUUSD,EURUSD"}, H)
 assert st == 200 and json.loads(body)["errors"][0]["code"] == "pattern"
 st, body = call("/api/jobs", {"symbol": "XAUUSD,EURUSD"}, H); assert st == 422
@@ -84,33 +86,41 @@ with sync_playwright() as pw:
     vis = lambda: pg.locator("#form label:visible").count()
     n_basic = sum(p["level"] == "basic" for p in schema["params"])
     n_adv = sum(p["level"] in ("basic", "advanced") for p in schema["params"])
-    assert total == 47 and vis() == n_basic, (total, vis(), n_basic)
-    pg.select_option("#level", "advanced"); assert vis() == n_adv
-    pg.select_option("#level", "expert"); assert vis() == 47
-    pg.select_option("#level", "basic")
+    assert total == 71 and vis() == n_basic, (total, vis(), n_basic)  # GX-03: 47 -> 71
+    pg.click('[data-level="advanced"]'); assert vis() == n_adv  # GX-03: #level -> segmen [data-level]
+    pg.click('[data-level="expert"]'); assert vis() == 71  # GX-03: 47 -> 71
+    pg.click('[data-level="basic"]')
     def validate():                                   # kosongkan hasil lama dulu agar tidak ada race
         pg.evaluate("document.getElementById('issues').innerHTML = ''")
         pg.click("#btn-validate"); pg.wait_for_selector("#issues li")
-    pg.fill('[data-key="symbol"]', "XAUUSD,EURUSD")
+    def choose(key, value):                           # GX-03: select native -> dropdown kustom
+        pg.click(f'[data-dd="{key}"] .dd__btn')
+        pg.click(f'[data-dd="{key}"] .dd__opt[data-value="{value}"]')
+    pg.fill('[data-control="symbol"]', "XAUUSD,EURUSD")
     validate(); assert pg.locator("#issues .err").count() == 1
     assert "pattern" not in pg.inner_text("#issues") and "tepat satu simbol" in pg.inner_text("#issues")
-    pg.fill('[data-key="symbol"]', "XAUUSD")
-    pg.fill('input[data-key="sizing.fix_lot.value"]', "0.009")
+    pg.fill('[data-control="symbol"]', "XAUUSD")
+    pg.fill('input[data-control="sizing.fix_lot.value"]', "0.009")
     validate(); assert pg.locator("#issues .err").count() == 1
     assert "minimum 0.01" in pg.inner_text("#issues")
-    pg.fill('input[data-key="sizing.fix_lot.value"]', "100")
+    pg.fill('input[data-control="sizing.fix_lot.value"]', "100")
     validate(); assert pg.locator("#ok").count() == 1
     assert "lot besar" in pg.inner_text("#issues") and "ERROR" not in pg.inner_text("#issues")
-    pg.select_option('select[data-key="sizing.mode"]', "DYNAMIC_LOT")
+    choose("sizing.mode", "DYNAMIC_LOT")
     validate(); assert pg.locator("#ok").count() == 1
     assert pg.locator('label[data-key="sizing.fix_lot.value"].inactive').count() == 1      # field lot manual dinonaktifkan
-    pg.select_option('select[data-key="sizing.mode"]', "FIX_LOT")
+    choose("sizing.mode", "FIX_LOT")
     pg.click("#btn-run")
-    pg.wait_for_function("document.getElementById('log').textContent.includes('DONE')", timeout=15000)
+    pg.wait_for_selector("#log .log__line--done", timeout=15000)
     log = pg.inner_text("#log"); assert "SIMULATING" in log
-    pg.click("#btn-journal"); pg.wait_for_function("document.getElementById('journal').textContent.includes('job-')")
+    pg.click("#btn-journal"); pg.wait_for_selector("#journal:has-text('job-')")
     pg.screenshot(path="_webui.png", full_page=True)
     b.close()
 assert not errs, errs
-print("WebUI headless OK (47 field dibangkitkan dari skema; level, validasi, lot tanpa maksimum, run, telemetry, journal)")
+print("WebUI headless OK (71 field dibangkitkan dari skema; level, validasi, lot tanpa maksimum, run, telemetry, journal)")
 print("ALL OK webui")
+srv.shutdown()
+srv2.shutdown()
+for scratch in ("_webui.png", JOURNAL):
+    if os.path.exists(scratch):
+        os.remove(scratch)

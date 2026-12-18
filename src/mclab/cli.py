@@ -52,6 +52,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench = sub.add_parser("bench", help="run the performance benchmark suite")
     p_bench.add_argument("--quick", action="store_true", help="smaller path count for quick checks")
 
+    p_web = sub.add_parser("webui", help="serve the local WebUI control panel on 127.0.0.1")
+    p_web.add_argument("--deals", default=None, help="path to deals.csv for WebUI jobs")
+    p_web.add_argument("--bars", default=None, help="path to bars.csv for WebUI jobs")
+    p_web.add_argument("--port", type=int, default=None, help="port to bind (default: first free in 8008..8018)")
+    p_web.add_argument("--runs", default="runs", help="directory for WebUI reports and journal (default: runs)")
+    p_web.add_argument("--schema", default=None, help="path to param_schema.json (default: schemas/param_schema.json)")
+
     return parser
 
 
@@ -127,6 +134,14 @@ def cmd_bench(args) -> int:
     return 0
 
 
+def cmd_webui(args) -> int:
+    from mclab.webui.server import run_webui
+
+    schema = _load_json(args.schema) if args.schema else load_schema()
+    run_webui(schema, deals_path=args.deals, bars_path=args.bars, port=args.port, runs_dir=args.runs)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     commands = {
@@ -134,6 +149,7 @@ def main(argv: list[str] | None = None) -> int:
         "validate-config": cmd_validate_config,
         "gate": cmd_gate,
         "bench": cmd_bench,
+        "webui": cmd_webui,
     }
     return commands[args.command](args)
 
