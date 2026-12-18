@@ -78,6 +78,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_frz.add_argument("--new-version", action="store_true", help="write frozen-v(N+1) when target exists")
     p_frz.add_argument("--date", default=None, help="override date_utc (ISO-8601)")
 
+    import importlib
+
+    for modname in _OPTIONAL_COMMANDS:
+        try:
+            mod = importlib.import_module(modname)
+        except ImportError:
+            continue
+        mod.add_parser(sub)
+
     return parser
 
 
@@ -249,7 +258,25 @@ def main(argv: list[str] | None = None) -> int:
         "init-config": cmd_init_config,
         "freeze-thresholds": cmd_freeze_thresholds,
     }
-    return commands[args.command](args)
+    handler = commands.get(args.command) or getattr(args, "func", None)
+    if handler is None:
+        print(f"error: command {args.command!r} tidak dikenal", file=sys.stderr)
+        return 2
+    try:
+        return int(handler(args) or 0)
+    except (ValueError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+
+_OPTIONAL_COMMANDS = (
+    "mclab.tools.verify_windows",
+    "mclab.tools.audit_mt5",
+    "mclab.tools.reconcile",
+    "mclab.validation.cli",
+    "mclab.experiments.cli",
+    "mclab.forecast.cli",
+)
 
 
 if __name__ == "__main__":
