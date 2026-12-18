@@ -20,6 +20,7 @@ import pytest
 
 
 _ORIG_CWD = os.getcwd()
+_GOLDEN_DIR = os.path.dirname(os.path.abspath(__file__))
 
 _GOLDEN_SCRATCH = ("_cfg.json", "_deals.csv", "_bars.csv", "_report.json")
 
@@ -28,7 +29,7 @@ _GOLDEN_SCRATCH = ("_cfg.json", "_deals.csv", "_bars.csv", "_report.json")
 def pytest_configure(config):
     # Kit scripts assume CWD = tests/golden (relative opens of param_schema.json,
     # _cfg.json, _report.json) and run at import time, i.e. during collection.
-    os.chdir(os.path.dirname(os.path.abspath(__file__)))
+    os.chdir(_GOLDEN_DIR)
 
 
 def pytest_collection_finish(session):
@@ -37,6 +38,6 @@ def pytest_collection_finish(session):
     os.chdir(_ORIG_CWD)
     for name in _GOLDEN_SCRATCH:
         try:
-            os.unlink(name)
+            os.unlink(os.path.join(_GOLDEN_DIR, name))
         except FileNotFoundError:
             pass
