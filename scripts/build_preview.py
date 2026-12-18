@@ -112,6 +112,15 @@ PREVIEW_JS = """// Shim preview statis GitHub Pages: endpoint /api dilayani dari
         ignored_inactive: [],
       });
     }
+    if (method === "GET" && path.endsWith("/api/data")) {
+      return jsonResponse({ deals: "", bars: "", deals_exists: false, bars_exists: false });
+    }
+    if (method === "POST" && path.endsWith("/api/data")) {
+      return jsonResponse(
+        { error: "preview_only: preview statis tidak menyimpan path; jalankan aplikasi lokal lewat start.py" },
+        400
+      );
+    }
     if (method === "POST" && path.endsWith("/api/jobs")) {
       return jsonResponse(
         { error: "preview_only: preview statis tidak menjalankan job; jalankan aplikasi lokal lewat start.py" },
@@ -156,8 +165,8 @@ def build_index_html(source_html: str) -> str:
             '<script src="./preview.js"></script>\n<script type="module" src="./app.js"></script>',
         ),
         (
-            "</svg>\n\n<div class=\"app\">",
-            f"</svg>\n\n{PREVIEW_NOTE}\n\n<div class=\"app\">",
+            '</svg>\n\n<div class="app">',
+            f'</svg>\n\n{PREVIEW_NOTE}\n\n<div class="app">',
         ),
     ]
     for old, new in replacements:
@@ -212,14 +221,18 @@ def main():
         '<body><p><a href="./preview/">Buka Preview WebUI Control Panel</a></p></body></html>\n',
         encoding="utf-8",
     )
-    (OUT / "index.html").write_text(build_index_html((STATIC / "index.html").read_text(encoding="utf-8")), encoding="utf-8")
+    (OUT / "index.html").write_text(
+        build_index_html((STATIC / "index.html").read_text(encoding="utf-8")), encoding="utf-8"
+    )
     shutil.copyfile(STATIC / "style.css", OUT / "style.css")
     shutil.copyfile(STATIC / "app.js", OUT / "app.js")
     (OUT / "preview.css").write_text(PREVIEW_CSS, encoding="utf-8")
     (OUT / "preview.js").write_text(PREVIEW_JS, encoding="utf-8")
     (OUT / "preview-schema.json").write_text(json.dumps(view, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (OUT / "preview-status.json").write_text(json.dumps(status, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    (OUT / "preview-report.json").write_text(json.dumps(report_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (OUT / "preview-report.json").write_text(
+        json.dumps(report_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
     (OUT / "preview-journal.jsonl").write_text(json.dumps(journal_entry, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"preview ditulis ke {OUT.relative_to(REPO_ROOT)} ({len(view['params'])} field)")
 

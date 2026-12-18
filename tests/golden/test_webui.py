@@ -1,4 +1,13 @@
 import json, os, threading, time, urllib.request, urllib.error
+import pytest
+
+pytest.importorskip(
+    "playwright.sync_api",
+    reason=(
+        "Playwright tidak terpasang; tes UI dilewati. Pasang opsional: "
+        "pip install -e '.[dev,webui]' + playwright install chromium (atau pakai Edge terpasang)."
+    ),
+)
 from mclab.config.validator import validate_config
 from mclab.core.hashing import config_hash
 from mclab.webui.server import make_server
@@ -75,7 +84,10 @@ print("FAILED dicatat di journal OK")
 # ---- browser headless: form dibangkitkan dari skema, validasi, run, telemetry ----
 from playwright.sync_api import sync_playwright
 with sync_playwright() as pw:
-    b = pw.chromium.launch()
+    try:
+        b = pw.chromium.launch()
+    except Exception:
+        b = pw.chromium.launch(channel="msedge")
     pg = b.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))

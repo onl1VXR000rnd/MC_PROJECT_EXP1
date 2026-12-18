@@ -12,7 +12,7 @@ from pathlib import Path
 
 from mclab.config.validator import validate_config
 from mclab.core.hashing import config_hash
-from mclab.webui.server import build_schema_view, make_pipeline_job, make_server
+from mclab.webui.server import build_schema_view, find_running_webui, make_pipeline_job, make_server
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = json.loads((REPO_ROOT / "schemas" / "param_schema.json").read_text(encoding="utf-8"))
@@ -31,10 +31,17 @@ def _free_ports(n=8):
 
 
 class Running:
-    def __init__(self, job_fn, runs_dir=None, validate_fn=validate_config):
+    def __init__(self, job_fn, runs_dir=None, validate_fn=validate_config, data_paths=None):
         self.journal = Path(tempfile.mkdtemp()) / "journal.jsonl"
         self.srv, self.port = make_server(
-            SCHEMA, validate_fn, config_hash, job_fn, self.journal, ports=_free_ports(), runs_dir=runs_dir
+            SCHEMA,
+            validate_fn,
+            config_hash,
+            job_fn,
+            self.journal,
+            ports=_free_ports(),
+            runs_dir=runs_dir,
+            data_paths=data_paths,
         )
         self.thread = threading.Thread(target=self.srv.serve_forever, daemon=True)
         self.thread.start()
@@ -287,3 +294,42 @@ def test_port_fallback_and_pipeline_job_requires_paths():
     else:
         raise AssertionError("make_pipeline_job tanpa --deals harus gagal keras")
     assert os.path.exists(journal.parent)
+
+
+def test_data_paths_endpoint_and_job_mapping(tmp_path):
+    deals = tmp_path / "deals.csv"
+    bars = tmp_path / "bars.csv"
+    deals.write_text("ticket\n", encoding="utf-8")
+    bars.write_text("time\n", encoding="utf-8")
+    paths = {"deals": None, "bars": None}
+    seen = []
+    s = Running(lambda cfg, emit: seen.append(dict(paths)), data_paths=paths)
+    try:
+        code, body, _ = s.call("/api/data")
+        assert code == 200 and json.loads(body)["deals"] == ""
+        assert s.call("/api/data", body={"deals": str(deals), "bars": ""})[0] == 403
+        code, body, _ = s.call("/api/data", body={"deals": str(tmp_path / "missing.csv"), "bars": ""}, headers=H)
+        assert code == 400 and json.loads(body)["error"] == "file_tidak_ditemukan"
+        code, body, _ = s.call("/api/data", body={"deals": str(deals), "bars": str(bars)}, headers=H)
+        assert code == 200
+        data = json.loads(body)
+        assert data["deals"] == str(deals.resolve()) and data["deals_exists"] is True
+        assert data["bars"] == str(bars.resolve()) and data["bars_exists"] is True
+        assert paths["deals"] == str(deals.resolve()) and paths["bars"] == str(bars.resolve())
+        assert s.call("/api/jobs", body={"symbol": "XAUUSD"}, headers=H)[0] == 202
+        time.sleep(0.3)
+        assert seen and seen[0]["deals"] == str(deals.resolve())
+        assert json.loads(s.call("/api/data")[1])["bars_exists"] is True
+    finally:
+        s.close()
+
+
+def test_find_running_webui_detects_same_server_and_ignores_free_port():
+    s = Running(_stub_job)
+    try:
+        assert find_running_webui((s.port,)) == s.port
+        free = _free_ports(1)[0]
+        assert free != s.port
+        assert find_running_webui((free,), timeout=0.2) is None
+    finally:
+        s.close()

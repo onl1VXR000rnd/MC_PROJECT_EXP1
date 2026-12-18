@@ -13,6 +13,8 @@ import os
 import queue
 import sys
 import threading
+import urllib.error
+import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -190,7 +192,7 @@ def _host_ok(host_header: str | None) -> bool:
 
 
 class _AppState:
-    def __init__(self, journal_path, runs_dir):
+    def __init__(self, journal_path, runs_dir, data_paths=None):
         self.lock = threading.Lock()
         self.state = "IDLE"
         self.job_id = None
@@ -201,10 +203,20 @@ class _AppState:
         self.report: dict | None = None
         self.journal_path = Path(journal_path)
         self.runs_dir = Path(runs_dir) if runs_dir else None
+        self.data_paths = data_paths if data_paths is not None else {"deals": None, "bars": None}
 
 
-def _make_server(schema, validate_fn, config_hash_fn, job_fn, journal_path, ports=None, runs_dir=None):
-    st = _AppState(journal_path, runs_dir)
+def _data_payload(data_paths):
+    body = {}
+    for key in ("deals", "bars"):
+        value = data_paths.get(key)
+        body[key] = value or ""
+        body[key + "_exists"] = bool(value and Path(value).is_file())
+    return body
+
+
+def _make_server(schema, validate_fn, config_hash_fn, job_fn, journal_path, ports=None, runs_dir=None, data_paths=None):
+    st = _AppState(journal_path, runs_dir, data_paths)
     call_validate = _adapt_validator(validate_fn)
     view = build_schema_view(schema, call_validate)
 
@@ -411,6 +423,11 @@ def _make_server(schema, validate_fn, config_hash_fn, job_fn, journal_path, port
                 text = "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in entries)
                 return self._send_text(200, text, "application/x-ndjson; charset=utf-8", {"Cache-Control": "no-store"})
 
+            def data_route():
+                with st.lock:
+                    body = _data_payload(st.data_paths)
+                return self._send_json(200, body)
+
             def report_route():
                 job_id = query.get("job_id", [None])[0]
                 with st.lock:
@@ -428,6 +445,7 @@ def _make_server(schema, validate_fn, config_hash_fn, job_fn, journal_path, port
                 "/api/journal": journal_route,
                 "/api/report": report_route,
                 "/api/events": events_route,
+                "/api/data": data_route,
             }
             handler = get_routes.get(path)
             if handler is None:
@@ -453,15 +471,37 @@ def _make_server(schema, validate_fn, config_hash_fn, job_fn, journal_path, port
                 return self._send_json(400, {"error": "bad_json"})
             if not isinstance(cfg, dict):
                 return self._send_json(400, {"error": "bad_json"})
-            res = call_validate(cfg, schema)
 
-            def validate_route():
-                return self._send_json(200, res)
+            def validated(route):
+                def wrapper():
+                    return route(call_validate(cfg, schema))
 
-            def inactive_route():
-                return self._send_json(200, {"ignored_inactive": res.get("ignored_inactive", [])})
+                return wrapper
 
-            def jobs_route():
+            def data_update():
+                updates = {}
+                for key in ("deals", "bars"):
+                    raw_value = cfg.get(key, "")
+                    if raw_value is None:
+                        raw_value = ""
+                    if not isinstance(raw_value, str):
+                        return self._send_json(400, {"error": "path_harus_string", "key": key})
+                    raw_value = raw_value.strip()
+                    if not raw_value:
+                        updates[key] = None
+                        continue
+                    candidate = Path(raw_value).expanduser()
+                    if not candidate.is_absolute():
+                        candidate = Path.cwd() / candidate
+                    if not candidate.is_file():
+                        return self._send_json(400, {"error": "file_tidak_ditemukan", "key": key, "path": raw_value})
+                    updates[key] = str(candidate.resolve())
+                with st.lock:
+                    st.data_paths.update(updates)
+                    body = _data_payload(st.data_paths)
+                return self._send_json(200, body)
+
+            def jobs_route(res):
                 if not res.get("ok"):
                     return self._send_json(422, {**res, "error": "invalid_config"})
                 with st.lock:
@@ -479,9 +519,12 @@ def _make_server(schema, validate_fn, config_hash_fn, job_fn, journal_path, port
                 return self._send_json(202, {"job_id": job_id, "config_hash": cfg_hash})
 
             post_routes = {
-                "/api/validate": validate_route,
-                "/api/inactive": inactive_route,
-                "/api/jobs": jobs_route,
+                "/api/validate": validated(lambda res: self._send_json(200, res)),
+                "/api/inactive": validated(
+                    lambda res: self._send_json(200, {"ignored_inactive": res.get("ignored_inactive", [])})
+                ),
+                "/api/jobs": validated(jobs_route),
+                "/api/data": data_update,
             }
             handler = post_routes.get(path)
             if handler is None:
@@ -493,32 +536,51 @@ def _make_server(schema, validate_fn, config_hash_fn, job_fn, journal_path, port
         allow_reuse_address = True
 
     last_err = None
-    for port in ports or DEFAULT_PORTS:
+    port_list = tuple(ports or DEFAULT_PORTS)
+    for index, port in enumerate(port_list):
         try:
             srv = Server(("127.0.0.1", port), Handler)
             return srv, srv.server_address[1]
         except OSError as exc:
             last_err = exc
+            if index + 1 < len(port_list):
+                print(f"mclab webui: port {port} sedang dipakai, mencoba port berikutnya", file=sys.stderr, flush=True)
     raise OSError(f"tidak ada port tersedia untuk WebUI: {last_err}")
 
 
-def make_server(schema, validate_fn, config_hash_fn, job_fn, journal_path, ports=None, runs_dir=None):
+def make_server(schema, validate_fn, config_hash_fn, job_fn, journal_path, ports=None, runs_dir=None, data_paths=None):
     """Buat server WebUI lokal; mengembalikan (server, port)."""
-    return _make_server(schema, validate_fn, config_hash_fn, job_fn, journal_path, ports, runs_dir)
+    return _make_server(schema, validate_fn, config_hash_fn, job_fn, journal_path, ports, runs_dir, data_paths)
 
 
 def make_pipeline_job(deals_path, bars_path, schema):
-    """Job nyata WebUI: pipeline Mode L atas berkas deals/bars yang diberikan pemilik."""
+    """Job nyata WebUI: pipeline Mode L atas berkas deals/bars yang diberikan pemilik.
+
+    deals_path boleh berupa dict bersama {"deals": ..., "bars": ...} agar path dapat
+    diubah dari UI (/api/data) sebelum job dijalankan.
+    """
+
+    def current_paths():
+        if isinstance(deals_path, dict):
+            return deals_path.get("deals"), deals_path.get("bars")
+        return deals_path, bars_path
 
     def job(cfg, emit):
         from mclab.data.connectors.file_import import load_bars_csv, load_deals_csv
         from mclab.pipeline import run_ledger_pipeline
 
-        if not deals_path:
-            raise ValueError("WebUI: --deals belum diberikan; job tidak dapat dijalankan")
-        emit("LOADING_DATA", pct=5, msg=f"memuat deals {deals_path}")
-        deals = load_deals_csv(deals_path)
-        bars = load_bars_csv(bars_path) if bars_path else None
+        cur_deals, cur_bars = current_paths()
+        if not cur_deals:
+            raise ValueError(
+                "WebUI: --deals belum diberikan; isi path deals di panel SUMBER DATA (atau jalankan dengan --deals)"
+            )
+        if not Path(cur_deals).is_file():
+            raise ValueError(f"WebUI: berkas deals tidak ditemukan: {cur_deals}")
+        if cur_bars and not Path(cur_bars).is_file():
+            raise ValueError(f"WebUI: berkas bars tidak ditemukan: {cur_bars}")
+        emit("LOADING_DATA", pct=5, msg=f"memuat deals {cur_deals}")
+        deals = load_deals_csv(cur_deals)
+        bars = load_bars_csv(cur_bars) if cur_bars else None
         return run_ledger_pipeline(deals, bars, cfg, schema, emit=emit)
 
     return job
@@ -547,6 +609,23 @@ def open_default_browser(url):
     return opened
 
 
+def find_running_webui(ports=DEFAULT_PORTS, timeout=0.3):
+    """Cari instance WebUI mclab yang sudah hidup di 127.0.0.1 pada rentang port."""
+    for port in ports or DEFAULT_PORTS:
+        url = f"http://127.0.0.1:{port}/api/status"
+        try:
+            with urllib.request.urlopen(url, timeout=timeout) as resp:
+                status = resp.status
+                if not str(resp.headers.get("Server", "")).startswith("mclab-webui"):
+                    continue
+                body = json.loads(resp.read().decode("utf-8"))
+        except (OSError, ValueError, urllib.error.URLError):
+            continue
+        if status == 200 and isinstance(body, dict) and "state" in body:
+            return port
+    return None
+
+
 def run_webui(
     schema, deals_path=None, bars_path=None, port=None, runs_dir="runs", journal_path=None, open_browser=True
 ):
@@ -557,8 +636,18 @@ def run_webui(
     runs = Path(runs_dir)
     journal = journal_path or (runs / "journal.jsonl")
     ports = (port,) if port else DEFAULT_PORTS
-    job = make_pipeline_job(deals_path, bars_path, schema)
-    srv, bound = make_server(schema, validate_config, config_hash, job, journal, ports=ports, runs_dir=runs)
+    paths = {"deals": str(deals_path) if deals_path else None, "bars": str(bars_path) if bars_path else None}
+    existing = find_running_webui(ports)
+    if existing is not None:
+        url = f"http://127.0.0.1:{existing}/"
+        print(f"mclab webui: sudah berjalan di {url}; memakai instance yang sama", flush=True)
+        if should_open_browser(open_browser):
+            open_default_browser(url)
+        return existing
+    job = make_pipeline_job(paths, paths, schema)
+    srv, bound = make_server(
+        schema, validate_config, config_hash, job, journal, ports=ports, runs_dir=runs, data_paths=paths
+    )
     url = f"http://127.0.0.1:{bound}/"
     print(f"mclab webui: {url}", flush=True)
     if should_open_browser(open_browser):

@@ -138,7 +138,10 @@ def launch_cli(args):
     deals = find_data_file(REPO_ROOT, args.deals, DEALS_CANDIDATES, DEALS_GLOBS)
     bars = find_data_file(REPO_ROOT, args.bars, BARS_CANDIDATES, BARS_GLOBS)
     if not deals:
-        print("Info: deals.csv belum ada (letakkan di data/deals.csv). Dashboard tetap terbuka.")
+        print(
+            "Info: deals.csv belum ada (letakkan di data/deals.csv atau isi path-nya di panel SUMBER DATA WebUI). "
+            "Dashboard tetap terbuka."
+        )
     else:
         print(f"Data deals: {deals}")
     if bars:
@@ -154,7 +157,10 @@ def launch_cli(args):
         cli_args += ["--schema", args.schema]
     if args.no_open:
         cli_args += ["--no-open"]
-    print("Membuka WebUI Control Panel di browser default (tekan Ctrl+C untuk berhenti)...", flush=True)
+    if args.no_open:
+        print("Menjalankan WebUI Control Panel (browser tidak dibuka otomatis)...", flush=True)
+    else:
+        print("Membuka WebUI Control Panel di browser default (tekan Ctrl+C untuk berhenti)...", flush=True)
     from mclab.cli import main as cli_main
 
     return cli_main(cli_args)

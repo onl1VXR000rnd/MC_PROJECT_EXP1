@@ -8,6 +8,8 @@
 //   POST /api/inactive          -> 200 {ignored_inactive: [...]}
 //   POST /api/jobs              -> 202 {job_id, config_hash} | 422 | 409
 //   GET  /api/report?job_id=... -> 200 {job_id, summary, report, forecast} | 404
+//   GET  /api/data              -> {deals, bars, deals_exists, bars_exists}
+//   POST /api/data              -> 200 {deals, bars, deals_exists, bars_exists} | 400
 // Error shape: {ok:false, kind:'network'|'http'|'parse', status?, message}
 const API = {
   schema: "/api/schema",
@@ -18,6 +20,7 @@ const API = {
   inactive: "/api/inactive",
   jobs: "/api/jobs",
   report: "/api/report",
+  data: "/api/data",
 };
 const REQUEST_TIMEOUT_MS = 15000;
 
@@ -118,6 +121,7 @@ const state = {
   journal: { loading: true, lines: [], error: null },
   report: { loading: true, data: null, error: null },
   forecast: { loading: true, data: null, error: null },
+  dataPaths: { deals: "", bars: "", status: "MEMUAT …", kind: "", saving: false, loaded: false },
   sse: "MENYAMBUNG",
   offline: false,
 };
@@ -459,6 +463,30 @@ function renderSseAndOffline() {
     title.setAttribute("data-base", base);
     title.textContent = offline ? base + " (tidak terbarui)" : base;
   }
+  renderDataPanel();
+}
+
+function renderDataPanel() {
+  const d = state.dataPaths;
+  const status = document.getElementById("data-status");
+  if (!status) return;
+  let text = d.status;
+  if (!text && d.loaded) {
+    if (d.deals) text = "DEALS SIAP — BARS " + (d.bars ? "SIAP" : "KOSONG (OPSIONAL)");
+    else text = "BELUM ADA BERKAS DEALS — ISI PATH LALU SIMPAN";
+  }
+  status.textContent = text || "MEMUAT …";
+  status.classList.toggle("is-error", d.kind === "error");
+  status.classList.toggle("is-ok", d.kind === "ok");
+  const running = String(state.status.state).toUpperCase() === "RUNNING";
+  const locked = state.offline || running || d.saving;
+  const deals = document.getElementById("data-deals");
+  const bars = document.getElementById("data-bars");
+  const btn = document.getElementById("btn-data");
+  deals.disabled = locked;
+  bars.disabled = locked;
+  btn.disabled = locked;
+  btn.textContent = d.saving ? "MENYIMPAN…" : "SIMPAN PATH";
 }
 
 function renderValidation() {
@@ -647,6 +675,7 @@ function renderAll() {
   renderJournal();
   renderReport();
   renderForecast();
+  renderDataPanel();
 }
 
 // ============ 5. KOMPONEN UI ============
@@ -990,9 +1019,80 @@ function connectSSE() {
   });
 }
 
+async function loadDataPaths() {
+  const res = await request(API.data);
+  if (!res.ok) {
+    state.dataPaths = {
+      deals: state.dataPaths.deals,
+      bars: state.dataPaths.bars,
+      status: "GAGAL MEMUAT PATH: " + reasonOf(res),
+      kind: "error",
+      saving: false,
+      loaded: true,
+    };
+    if (res.kind === "network") set({ offline: true });
+    renderDataPanel();
+    return;
+  }
+  state.dataPaths = {
+    deals: res.data.deals || "",
+    bars: res.data.bars || "",
+    status: "",
+    kind: "",
+    saving: false,
+    loaded: true,
+  };
+  document.getElementById("data-deals").value = state.dataPaths.deals;
+  document.getElementById("data-bars").value = state.dataPaths.bars;
+  renderDataPanel();
+}
+
+async function saveDataPaths() {
+  if (state.dataPaths.saving || state.offline) return;
+  state.dataPaths.saving = true;
+  state.dataPaths.status = "MENYIMPAN PATH…";
+  state.dataPaths.kind = "";
+  renderDataPanel();
+  const res = await request(API.data, {
+    method: "POST",
+    body: {
+      deals: document.getElementById("data-deals").value,
+      bars: document.getElementById("data-bars").value,
+    },
+  });
+  state.dataPaths.saving = false;
+  if (!res.ok) {
+    const data = res.data || {};
+    let message = reasonOf(res);
+    if (data.error === "file_tidak_ditemukan") {
+      message = "BERKAS " + String(data.key || "").toUpperCase() + " TIDAK DITEMUKAN: " + (data.path || "");
+    } else if (data.error === "path_harus_string") {
+      message = "PATH HARUS BERUPA TEKS";
+    } else if (data.error) {
+      message = String(data.error);
+    }
+    state.dataPaths.status = "GAGAL: " + message;
+    state.dataPaths.kind = "error";
+    if (res.kind === "network") set({ offline: true });
+    renderDataPanel();
+    return;
+  }
+  state.dataPaths.deals = res.data.deals || "";
+  state.dataPaths.bars = res.data.bars || "";
+  state.dataPaths.status =
+    "TERSIMPAN — " +
+    (res.data.deals_exists ? "DEALS SIAP" : "DEALS BELUM ADA") +
+    ", " +
+    (res.data.bars_exists ? "BARS SIAP" : "BARS KOSONG");
+  state.dataPaths.kind = "ok";
+  document.getElementById("data-deals").value = state.dataPaths.deals;
+  document.getElementById("data-bars").value = state.dataPaths.bars;
+  renderDataPanel();
+}
+
 async function retryAll() {
   set({ offline: false, sse: "MENYAMBUNG" });
-  await Promise.all([loadSchema(), loadStatus(), loadJournal()]);
+  await Promise.all([loadSchema(), loadStatus(), loadJournal(), loadDataPaths()]);
   connectSSE();
 }
 
@@ -1001,6 +1101,15 @@ function installListeners() {
   document.getElementById("btn-run").addEventListener("click", () => runJob());
   document.getElementById("btn-journal").addEventListener("click", () => loadJournal());
   document.getElementById("btn-retry").addEventListener("click", () => retryAll());
+  document.getElementById("btn-data").addEventListener("click", () => saveDataPaths());
+  for (const id of ["data-deals", "data-bars"]) {
+    document.getElementById(id).addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        saveDataPaths();
+      }
+    });
+  }
   document.getElementById("level-seg").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-level]");
     if (!btn) return;
@@ -1118,7 +1227,7 @@ async function boot() {
   subscribe(renderSseAndOffline);
   installListeners();
   renderAll();
-  await Promise.all([loadSchema(), loadStatus(), loadJournal()]);
+  await Promise.all([loadSchema(), loadStatus(), loadJournal(), loadDataPaths()]);
   renderAll();
   if (state.status.has_report) {
     await loadReport(state.status.job_id);

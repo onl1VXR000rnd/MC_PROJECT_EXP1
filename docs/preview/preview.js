@@ -60,6 +60,15 @@
         ignored_inactive: [],
       });
     }
+    if (method === "GET" && path.endsWith("/api/data")) {
+      return jsonResponse({ deals: "", bars: "", deals_exists: false, bars_exists: false });
+    }
+    if (method === "POST" && path.endsWith("/api/data")) {
+      return jsonResponse(
+        { error: "preview_only: preview statis tidak menyimpan path; jalankan aplikasi lokal lewat start.py" },
+        400
+      );
+    }
     if (method === "POST" && path.endsWith("/api/jobs")) {
       return jsonResponse(
         { error: "preview_only: preview statis tidak menjalankan job; jalankan aplikasi lokal lewat start.py" },

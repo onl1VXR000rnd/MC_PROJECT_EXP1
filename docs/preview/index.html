@@ -53,6 +53,30 @@
 
   <div class="columns">
     <main class="col col--form" aria-label="Form parameter">
+      <section id="panel-data" class="data-panel" aria-label="Sumber data">
+        <div class="data-panel__head">
+          <h2 class="panel__title">SUMBER DATA</h2>
+          <span class="data-panel__note">PATH RELATIF DIHITUNG DARI FOLDER REPO</span>
+        </div>
+        <div class="data-panel__grid">
+          <div class="field">
+            <div class="field__row">
+              <label class="field__name" for="data-deals">BERKAS DEALS (CSV)</label>
+            </div>
+            <input id="data-deals" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="data/deals.csv">
+          </div>
+          <div class="field">
+            <div class="field__row">
+              <label class="field__name" for="data-bars">BERKAS BARS (CSV, OPSIONAL)</label>
+            </div>
+            <input id="data-bars" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="data/bars.csv">
+          </div>
+          <div class="data-panel__actions">
+            <button type="button" id="btn-data" class="btn btn--secondary">SIMPAN PATH</button>
+            <span id="data-status" class="data-panel__status" aria-live="polite">MEMUAT …</span>
+          </div>
+        </div>
+      </section>
       <form id="form" novalidate>
         <div id="form-sections">
           <p class="empty">MEMUAT …</p>

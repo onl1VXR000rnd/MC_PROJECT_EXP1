@@ -11,17 +11,11 @@ Klik tombol di atas untuk melihat tampilan WebUI Control Panel langsung di brows
 
 ## Cara menjalankan (satu langkah)
 
-- **Windows**: klik dua kali `start.bat`.
-- **Linux / macOS**: jalankan `./start.sh`.
-- **VS Code**: buka folder repo, lalu jalankan task **Start Monte Carlo Lab (WebUI)** (`Ctrl+Shift+B`, atau Terminal → Run Task). F5 juga bisa.
-
-Satu entry point itu (`start.py`) otomatis:
-
-1. menyiapkan `.venv` dan dependensi saat pertama kali dijalankan (butuh Python 3.13+ dan internet, sekali saja);
-2. mencari data di `data/deals.csv` dan `data/bars.csv` (atau `deals.csv` / `bars.csv`; bisa juga `--deals` / `--bars`);
-3. menjalankan WebUI di `http://127.0.0.1:8008/` dan membuka browser default (Edge/Chrome) otomatis.
-
-Tidak perlu `playwright install chromium` untuk menjalankan program — Chromium hanya untuk tes UI otomatis. Butuh `--no-open` / `--port`? Lihat `python start.py --help`.
+1. Pasang Python 3.13+ dari https://www.python.org/downloads/ (centang "Add python.exe to PATH").
+2. Windows: klik dua kali `start.bat`. Linux/macOS: jalankan `./start.sh`. VS Code: `Ctrl+Shift+B` (task **Start Monte Carlo Lab (WebUI)**) atau F5.
+3. Taruh data di `data/deals.csv` dan `data/bars.csv`, atau isi path-nya di panel **SUMBER DATA** pada WebUI.
+4. Browser default (Edge/Chrome) terbuka otomatis di `http://127.0.0.1:8008/`; tekan Ctrl+C di jendela untuk berhenti.
+5. Jalan pertama menyiapkan `.venv` dan dependensi (butuh internet, sekali saja); Chromium/Playwright tidak diperlukan.
 
 ## Perintah pengembang
 
