@@ -1,1 +1,0 @@
-{"symbol": "XAUUSD", "account": {"reference_capital": 10000.0}, "sizing": {"mode": "FIX_LOT", "fix_lot": {"value": 0.5}}, "question": {"x_pct": 10, "horizon": {"value": 60}}, "seed": 11}
