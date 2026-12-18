@@ -630,16 +630,18 @@ def add_parser(subparsers) -> Any:
 def _read_table(path: Path) -> Any:
     if not path.is_file():
         raise FileNotFoundError(f"reconcile: berkas tidak ditemukan: {path}")
-    if path.suffix.lower() == ".json":
+    text = path.read_text(encoding="utf-8-sig")
+    if text.lstrip()[:1] in ("{", "["):
         try:
-            return json.loads(path.read_text(encoding="utf-8"))
+            return json.loads(text)
         except json.JSONDecodeError as exc:
             raise ValueError(f"reconcile: JSON tidak valid di {path}: {exc}") from exc
-    if path.suffix.lower() == ".csv":
-        first = path.read_text(encoding="utf-8").splitlines()[0] if path.stat().st_size else ""
+    first = text.splitlines()[0] if text.splitlines() else ""
+    try:
         sep = ";" if ";" in first and "," not in first else ","
         return pd.read_csv(path, sep=sep)
-    raise ValueError(f"reconcile: tipe berkas tidak didukung: {path}")
+    except (pd.errors.EmptyDataError, pd.errors.ParserError) as exc:
+        raise ValueError(f"reconcile: tipe berkas tidak didukung: {path}") from exc
 
 
 def _estimate_from_deals_bars(args) -> pd.DataFrame:
