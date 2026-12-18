@@ -7,6 +7,7 @@ browser only renders what the API returns.
 
 from __future__ import annotations
 
+import inspect
 import json
 import queue
 import threading
@@ -125,10 +126,26 @@ def _default_config(schema: dict) -> dict:
     return cfg
 
 
+def _adapt_validator(validate_fn):
+    """Terima validator berbentuk f(cfg, schema) maupun f(cfg)."""
+    try:
+        sig = inspect.signature(validate_fn)
+    except (TypeError, ValueError):
+        return lambda cfg, schema: validate_fn(cfg, schema)
+    params = list(sig.parameters.values())
+    has_varargs = any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in params)
+    positional = [
+        p for p in params if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+    ]
+    if not has_varargs and len(positional) <= 1:
+        return lambda cfg, schema: validate_fn(cfg)
+    return lambda cfg, schema: validate_fn(cfg, schema)
+
+
 def build_schema_view(schema: dict, validate_fn) -> dict:
     """View model turunan dari skema tunggal (CR-2026-12-18-04)."""
     defaults = _default_config(schema)
-    v = validate_fn(defaults, schema)
+    v = _adapt_validator(validate_fn)(defaults, schema)
     ignored = set(v.get("ignored_inactive", []))
     params = []
     for p in schema["params"]:
@@ -185,7 +202,8 @@ class _AppState:
 
 def _make_server(schema, validate_fn, config_hash_fn, job_fn, journal_path, ports=None, runs_dir=None):
     st = _AppState(journal_path, runs_dir)
-    view = build_schema_view(schema, validate_fn)
+    call_validate = _adapt_validator(validate_fn)
+    view = build_schema_view(schema, call_validate)
 
     def sink(job_id):
         def _sink(ev):
@@ -432,7 +450,7 @@ def _make_server(schema, validate_fn, config_hash_fn, job_fn, journal_path, port
                 return self._send_json(400, {"error": "bad_json"})
             if not isinstance(cfg, dict):
                 return self._send_json(400, {"error": "bad_json"})
-            res = validate_fn(cfg, schema)
+            res = call_validate(cfg, schema)
 
             def validate_route():
                 return self._send_json(200, res)

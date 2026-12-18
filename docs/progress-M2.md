@@ -20,8 +20,8 @@
 
 ## Verifikasi M2 (2026-12-18)
 
-- `scripts/check` → hijau: `ruff check` bersih, `ruff format --check` 57 file, `pytest -q` 152 tes lolos, exit 0.
-- `PYTHONPATH=src .venv/bin/python -m pytest -q tests/webui -o addopts=""` → 17 passed.
+- `scripts/check` → hijau: `ruff check` bersih, `ruff format --check` 57 file, `pytest -q` 154 tes lolos, exit 0.
+- `PYTHONPATH=src .venv/bin/python -m pytest -q tests/webui -o addopts=""` → 18 passed.
 - `PYTHONPATH=src .venv/bin/python -m pytest -q -s tests/golden/test_webui.py -o addopts=""` → mencetak `ALL OK webui`, 1 passed (assert jalan saat impor; item `test_webui_golden_ran` menandai selesai).
 - `.venv/bin/python scripts/diff_asserts.py` → `OK`, GX-01/GX-02/GX-03.
 - Browser headless (Playwright 1.64.1 + Chromium lingkungan) pada 360, 768, 1280 px: tanpa overflow horizontal, tanpa error konsol; header membungkus rapi di 360 px; validasi, run, telemetry, journal, report tampil.

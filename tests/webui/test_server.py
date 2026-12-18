@@ -31,10 +31,10 @@ def _free_ports(n=8):
 
 
 class Running:
-    def __init__(self, job_fn, runs_dir=None):
+    def __init__(self, job_fn, runs_dir=None, validate_fn=validate_config):
         self.journal = Path(tempfile.mkdtemp()) / "journal.jsonl"
         self.srv, self.port = make_server(
-            SCHEMA, validate_config, config_hash, job_fn, self.journal, ports=_free_ports(), runs_dir=runs_dir
+            SCHEMA, validate_fn, config_hash, job_fn, self.journal, ports=_free_ports(), runs_dir=runs_dir
         )
         self.thread = threading.Thread(target=self.srv.serve_forever, daemon=True)
         self.thread.start()
@@ -93,6 +93,31 @@ def test_bind_assets_and_security():
         assert s.call("/api/validate", body={"symbol": "XAUUSD"})[0] == 403
         assert s.call("/api/validate", body={"symbol": "XAUUSD"}, headers=H)[0] == 200
         assert s.call("/api/validate")[0] in (200, 404)
+    finally:
+        s.close()
+
+
+def test_one_argument_validator_is_supported():
+    def fake_validate(cfg):
+        return {
+            "ok": True,
+            "errors": [],
+            "warnings": [],
+            "effective": cfg,
+            "changed_from_default": [],
+            "ignored_inactive": [],
+        }
+
+    view = build_schema_view(SCHEMA, fake_validate)
+    assert len(view["params"]) == 71
+    s = Running(_stub_job, validate_fn=fake_validate)
+    try:
+        code, body, _ = s.call("/api/schema")
+        assert code == 200 and len(json.loads(body)["params"]) == 71
+        code, body, _ = s.call("/api/validate", body={"symbol": "XAUUSD"}, headers=H)
+        assert code == 200 and json.loads(body)["ok"] is True
+        code, _, _ = s.call("/api/jobs", body={"symbol": "XAUUSD"}, headers=H)
+        assert code == 202
     finally:
         s.close()
 
