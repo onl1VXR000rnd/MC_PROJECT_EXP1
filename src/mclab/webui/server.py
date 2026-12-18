@@ -369,9 +369,12 @@ def _make_server(schema, validate_fn, config_hash_fn, job_fn, journal_path, port
             path = parsed.path
             if path in ASSETS:
                 return self._send_asset(path)
-            if path == "/api/schema":
+            query = parse_qs(parsed.query)
+
+            def schema_route():
                 return self._send_json(200, view)
-            if path == "/api/status":
+
+            def status_route():
                 with st.lock:
                     body = {
                         "state": st.state,
@@ -381,20 +384,34 @@ def _make_server(schema, validate_fn, config_hash_fn, job_fn, journal_path, port
                         "has_report": bool(st.report and st.report["job_id"] == st.job_id),
                     }
                 return self._send_json(200, body)
-            if path == "/api/journal":
+
+            def journal_route():
                 entries = read_journal(st.journal_path)
                 text = "".join(json.dumps(e, ensure_ascii=False) + "\n" for e in entries)
                 return self._send_text(200, text, "application/x-ndjson; charset=utf-8", {"Cache-Control": "no-store"})
-            if path == "/api/report":
-                job_id = parse_qs(parsed.query).get("job_id", [None])[0]
+
+            def report_route():
+                job_id = query.get("job_id", [None])[0]
                 with st.lock:
                     entry = st.report if (st.report and (job_id is None or st.report["job_id"] == job_id)) else None
                 if entry is None:
                     return self._send_json(404, {"error": "report_not_found", "job_id": job_id})
                 return self._send_json(200, entry)
-            if path == "/api/events":
+
+            def events_route():
                 return self._send_sse()
-            return self._send_json(404, {"error": "not_found"})
+
+            get_routes = {
+                "/api/schema": schema_route,
+                "/api/status": status_route,
+                "/api/journal": journal_route,
+                "/api/report": report_route,
+                "/api/events": events_route,
+            }
+            handler = get_routes.get(path)
+            if handler is None:
+                return self._send_json(404, {"error": "not_found"})
+            return handler()
 
         def do_POST(self):
             if not _host_ok(self.headers.get("Host")):
@@ -416,11 +433,14 @@ def _make_server(schema, validate_fn, config_hash_fn, job_fn, journal_path, port
             if not isinstance(cfg, dict):
                 return self._send_json(400, {"error": "bad_json"})
             res = validate_fn(cfg, schema)
-            if path == "/api/validate":
+
+            def validate_route():
                 return self._send_json(200, res)
-            if path == "/api/inactive":
+
+            def inactive_route():
                 return self._send_json(200, {"ignored_inactive": res.get("ignored_inactive", [])})
-            if path == "/api/jobs":
+
+            def jobs_route():
                 if not res.get("ok"):
                     return self._send_json(422, {**res, "error": "invalid_config"})
                 with st.lock:
@@ -436,7 +456,16 @@ def _make_server(schema, validate_fn, config_hash_fn, job_fn, journal_path, port
                     st.events = []
                 threading.Thread(target=run_job_guard, args=(job_id, eff, cfg_hash), daemon=True).start()
                 return self._send_json(202, {"job_id": job_id, "config_hash": cfg_hash})
-            return self._send_json(404, {"error": "not_found"})
+
+            post_routes = {
+                "/api/validate": validate_route,
+                "/api/inactive": inactive_route,
+                "/api/jobs": jobs_route,
+            }
+            handler = post_routes.get(path)
+            if handler is None:
+                return self._send_json(404, {"error": "not_found"})
+            return handler()
 
     class Server(ThreadingHTTPServer):
         daemon_threads = True

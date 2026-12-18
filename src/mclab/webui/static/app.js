@@ -821,13 +821,9 @@ async function loadReport(jobId) {
   const query = jobId ? "?job_id=" + encodeURIComponent(jobId) : "";
   const res = await request(API.report + query);
   if (!res.ok) {
-    if (res.status === 404) {
-      state.report = { loading: false, data: null, error: null };
-      state.forecast = { loading: false, data: null, error: null };
-    } else {
-      state.report = { loading: false, data: null, error: reasonOf(res) };
-      state.forecast = { loading: false, data: null, error: reasonOf(res) };
-    }
+    state.report = { loading: false, data: null, error: reasonOf(res) };
+    state.forecast = { loading: false, data: null, error: reasonOf(res) };
+    if (res.kind === "network") set({ offline: true });
     renderReport();
     renderForecast();
     return;
