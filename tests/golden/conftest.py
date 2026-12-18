@@ -6,14 +6,37 @@ must contain only test_webui.py (M2) and the three test_addendum*.py (M6).
 """
 
 collect_ignore = [
-    # M1 golden — opened slice by slice:
-    "test_final.py",       # S1-S2
-    "test_gate_v03.py",    # S8
-    "test_pipeline.py",    # S7 (end-to-end, needs GX-01/GX-02)
-    "test_gate_v04.py",    # S8
     # Later milestones (stay ignored through M1):
     "test_webui.py",       # M2 (WebUI)
     "test_addendum.py",        # M6 (Mode F)
     "test_addendum_params.py", # M6 (Mode F)
     "test_addendum_power.py",  # M6 (Mode F)
 ]
+
+
+import os
+
+import pytest
+
+
+_ORIG_CWD = os.getcwd()
+
+_GOLDEN_SCRATCH = ("_cfg.json", "_deals.csv", "_bars.csv", "_report.json")
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_configure(config):
+    # Kit scripts assume CWD = tests/golden (relative opens of param_schema.json,
+    # _cfg.json, _report.json) and run at import time, i.e. during collection.
+    os.chdir(os.path.dirname(os.path.abspath(__file__)))
+
+
+def pytest_collection_finish(session):
+    # Restore the repo root for the call phase (other tests use root-relative
+    # paths) and remove the kit's scratch files so the tree stays clean.
+    os.chdir(_ORIG_CWD)
+    for name in _GOLDEN_SCRATCH:
+        try:
+            os.unlink(name)
+        except FileNotFoundError:
+            pass
