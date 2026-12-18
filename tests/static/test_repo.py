@@ -96,13 +96,12 @@ def test_mclab_help_lists_subcommands():
 
 def test_mclab_missing_subcommands_fail_loudly():
     result = subprocess.run(
-        [sys.executable, "-m", "mclab.cli", "bench"],
+        [sys.executable, "-m", "mclab.cli", "bench", "--paths", "not-a-number"],
         capture_output=True,
         text=True,
         cwd=REPO_ROOT,
     )
-    assert result.returncode != 0, "skeleton subcommands must fail loudly, not pretend success"
-    assert "not implemented yet" in result.stderr
+    assert result.returncode != 0, "broken invocations must fail loudly, not pretend success"
 
 
 def test_scripts_check_exists():

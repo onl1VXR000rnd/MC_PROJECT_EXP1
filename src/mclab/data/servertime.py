@@ -36,3 +36,29 @@ def server_to_utc(ts_server, rule: dict) -> pd.Series:
 def unconverted_count(ts_utc: pd.Series) -> int:
     """Jumlah deal/bar yang jatuh pada jam ambigu/tak ada (hasil NaT, FINAL 7.14)."""
     return int(pd.Series(ts_utc).isna().sum())
+
+
+def server_time_metadata(cfg: dict) -> tuple[dict, list[str]]:
+    """Metadata konversi waktu server untuk report (FR-M1-08).
+
+    Mode `auto` TIDAK menebak offset dari data (OI-20): pengguna harus menyetel
+    `fixed`/`zone` secara eksplisit, dan report menandai konversi sebagai belum
+    ditentukan. Mengembalikan (metadata, warnings).
+    """
+    mode = (cfg or {}).get("mode", "auto")
+    if mode == "fixed":
+        hours = cfg.get("fixed_hours")
+        if hours is None:
+            raise ValueError("server_time.mode 'fixed' butuh server_time.fixed_hours")
+        return {"type": "fixed", "hours": float(hours), "label": "USER_FIXED"}, []
+    if mode == "zone":
+        name = cfg.get("zone")
+        if not name:
+            raise ValueError("server_time.mode 'zone' butuh server_time.zone")
+        return {"type": "zone", "name": str(name), "label": "USER_FIXED"}, []
+    if mode == "auto":
+        return (
+            {"type": None, "label": "NOT_DETERMINED"},
+            ["server_time_not_determined_auto_does_not_guess"],
+        )
+    raise ValueError(f"server_time.mode tidak dikenal: {mode}")

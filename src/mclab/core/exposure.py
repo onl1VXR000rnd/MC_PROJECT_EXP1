@@ -4,9 +4,15 @@ from __future__ import annotations
 
 import numpy as np
 
-from mclab.core.bootstrap import prob_with_ci
+from mclab.core.bootstrap import prob_with_ci, stationary_bootstrap_paths
 from mclab.core.drawdown import max_drawdown_pct
 from mclab.core.edge import apply_edge_policy
+
+
+def simulate_cum_pnl(bucket_values, n_paths, horizon, mean_block, rng):
+    """Block bootstrap pada aliran P&L per blok waktu. Return kumulatif (n_paths, horizon+1), kolom 0 = 0."""
+    sims = stationary_bootstrap_paths(np.asarray(bucket_values, float), n_paths, horizon, mean_block, rng)
+    return np.concatenate([np.zeros((n_paths, 1)), np.cumsum(sims, axis=1)], axis=1)
 
 
 def exposure_curve(cum, capital, factors, x_pct):

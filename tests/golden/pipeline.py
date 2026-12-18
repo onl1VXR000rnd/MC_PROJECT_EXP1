@@ -5,7 +5,23 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
-from snip_final import *
+from mclab.core.bootstrap import auto_block_length
+from mclab.core.drawdown import max_drawdown_pct
+from mclab.core.edge import apply_edge_policy, edge_stats
+from mclab.core.exposure import (
+    exposure_curve,
+    exposure_limits_by_policy,
+    simulate_cum_pnl,
+)
+from mclab.core.floating import simulate_cum_mtm
+from mclab.core.floating import floating_series, mtm_bucket, simulate_cum_mtm
+from mclab.core.hashing import config_hash
+from mclab.core.lots import k_to_lot, lot_to_k
+from mclab.core.sizing import SIZING_THR, sizing_diagnostics, sizing_mismatch
+from mclab.data.balance import balance_operations, suggest_reference_capital
+from mclab.data.ledger import assemble_positions, bucket_pnl, overlap_diagnostics
+from mclab.config.validator import validate_config
+from mclab.report.writer import write_report  # GX-01: sebelumnya dari snip_final import *
 
 
 def load_deals_csv(path):
