@@ -30,7 +30,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_run = sub.add_parser("run", help="run the Monte Carlo pipeline and write a report.json")
     p_run.add_argument("config", help="path to config.json")
-    p_run.add_argument("--deals", required=True, help="path to deals.csv")
+    p_run.add_argument("--deals", default=None, help="path to deals.csv (opsional; default connector.source = mt5_api)")
     p_run.add_argument("--bars", default=None, help="path to bars.csv (optional; needed for floating estimate_m15)")
     p_run.add_argument("--schema", default=None, help="path to param_schema.json (default: schemas/param_schema.json)")
     p_run.add_argument("--out", required=True, help="path to output report.json")
@@ -69,7 +69,7 @@ def _load_json(path):
 
 
 def cmd_run(args) -> int:
-    from mclab.data.connectors.file_import import load_bars_csv, load_deals_csv
+    from mclab.data.source import load_inputs
     from mclab.pipeline import run_ledger_pipeline
 
     out_path = Path(args.out)
@@ -89,10 +89,16 @@ def cmd_run(args) -> int:
     try:
         if not v["ok"]:
             raise ValueError(f"config tidak valid: {json.dumps(v['errors'])}")
-        deals = load_deals_csv(args.deals)
-        bars = load_bars_csv(args.bars) if args.bars else None
+        loaded = load_inputs(eff, deals_path=args.deals, bars_path=args.bars, balance_now=args.balance_now)
         n_paths = args.paths or eff["simulation"]["n_paths_total"]
-        rep = run_ledger_pipeline(deals, bars, cfg, schema, n_paths=n_paths, balance_now=args.balance_now)
+        rep = run_ledger_pipeline(
+            loaded["deals"],
+            loaded["bars"],
+            cfg,
+            schema,
+            n_paths=n_paths,
+            balance_now=loaded["balance_now"],
+        )
         write_report(rep, out_path)
         print(report_text_summary(rep))
         jr.done(msg=f"report -> {out_path}")

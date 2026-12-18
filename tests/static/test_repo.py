@@ -116,8 +116,22 @@ def test_requirements_lock_pins_tested_versions():
 
 
 def test_no_trading_calls_in_source_tree():
-    forbidden = ("order_send", "position_close", "initialize_mt5", "mt5.")
+    forbidden = ("order_send", "order_check", "position_close", "close_position")
     for py in (REPO_ROOT / "src" / "mclab").rglob("*.py"):
         text = py.read_text(encoding="utf-8")
         for word in forbidden:
             assert word not in text, f"trading call '{word}' found in {py} (D-36, D-50)"
+
+
+def test_mt5_connector_only_calls_read_only_functions():
+    import re
+
+    from mclab.data.connectors.mt5_api import READ_ONLY_CALLS
+
+    src = (REPO_ROOT / "src" / "mclab" / "data" / "connectors" / "mt5_api.py").read_text(encoding="utf-8")
+    called = set(re.findall(r'_call\(\s*api\s*,\s*"([a-z_]+)"', src))
+    assert called, "mt5_api should route every terminal call through _call()"
+    unknown = called - READ_ONLY_CALLS
+    assert not unknown, f"non read-only MT5 calls: {sorted(unknown)}"
+    trading = {"order_send", "order_check", "positions_close", "close", "buy", "sell"}
+    assert not (READ_ONLY_CALLS & trading)

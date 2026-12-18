@@ -20,6 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from mclab.data.mt5_status import check_mt5_status
 from mclab.report.journal import END_STAGES, JobJournal, new_job_id, read_journal
 from mclab.report.writer import report_text_summary, write_report
 
@@ -212,6 +213,9 @@ def _data_payload(data_paths):
         value = data_paths.get(key)
         body[key] = value or ""
         body[key + "_exists"] = bool(value and Path(value).is_file())
+    mt5 = check_mt5_status()
+    body["mt5_available"] = mt5["available"]
+    body["mt5_detail"] = mt5["detail"]
     return body
 
 
@@ -566,22 +570,21 @@ def make_pipeline_job(deals_path, bars_path, schema):
         return deals_path, bars_path
 
     def job(cfg, emit):
-        from mclab.data.connectors.file_import import load_bars_csv, load_deals_csv
+        from mclab.data.source import load_inputs
         from mclab.pipeline import run_ledger_pipeline
 
         cur_deals, cur_bars = current_paths()
-        if not cur_deals:
-            raise ValueError(
-                "WebUI: --deals belum diberikan; isi path deals di panel SUMBER DATA (atau jalankan dengan --deals)"
-            )
-        if not Path(cur_deals).is_file():
+        if cur_deals and not Path(cur_deals).is_file():
             raise ValueError(f"WebUI: berkas deals tidak ditemukan: {cur_deals}")
         if cur_bars and not Path(cur_bars).is_file():
             raise ValueError(f"WebUI: berkas bars tidak ditemukan: {cur_bars}")
-        emit("LOADING_DATA", pct=5, msg=f"memuat deals {cur_deals}")
-        deals = load_deals_csv(cur_deals)
-        bars = load_bars_csv(cur_bars) if cur_bars else None
-        return run_ledger_pipeline(deals, bars, cfg, schema, emit=emit)
+        emit("LOADING_DATA", pct=4, msg="menyiapkan sumber data (mt5_api otomatis atau CSV)")
+        loaded = load_inputs(cfg, deals_path=cur_deals, bars_path=cur_bars, emit=emit)
+        if loaded["notice"]:
+            emit("LOADING_DATA", pct=6, msg=loaded["notice"])
+        return run_ledger_pipeline(
+            loaded["deals"], loaded["bars"], cfg, schema, balance_now=loaded["balance_now"], emit=emit
+        )
 
     return job
 

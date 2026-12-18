@@ -121,7 +121,16 @@ const state = {
   journal: { loading: true, lines: [], error: null },
   report: { loading: true, data: null, error: null },
   forecast: { loading: true, data: null, error: null },
-  dataPaths: { deals: "", bars: "", status: "MEMUAT …", kind: "", saving: false, loaded: false },
+  dataPaths: {
+    deals: "",
+    bars: "",
+    mt5Available: false,
+    mt5Detail: "",
+    status: "MEMUAT …",
+    kind: "",
+    saving: false,
+    loaded: false,
+  },
   sse: "MENYAMBUNG",
   offline: false,
 };
@@ -473,11 +482,24 @@ function renderDataPanel() {
   let text = d.status;
   if (!text && d.loaded) {
     if (d.deals) text = "DEALS SIAP — BARS " + (d.bars ? "SIAP" : "KOSONG (OPSIONAL)");
+    else if (d.mt5Available) text = "DATA DIAMBIL OTOMATIS DARI TERMINAL MT5 — CSV OPSIONAL";
     else text = "BELUM ADA BERKAS DEALS — ISI PATH LALU SIMPAN";
   }
   status.textContent = text || "MEMUAT …";
   status.classList.toggle("is-error", d.kind === "error");
   status.classList.toggle("is-ok", d.kind === "ok");
+  const mt5 = document.getElementById("data-mt5");
+  if (mt5) {
+    if (!d.loaded) {
+      mt5.textContent = "TERMINAL MT5: MEMERIKSA …";
+    } else if (d.mt5Available) {
+      mt5.textContent = "TERMINAL MT5: SIAP — DATA DIAMBIL OTOMATIS";
+    } else {
+      mt5.textContent = "TERMINAL MT5: TIDAK TERSEDIA — " + (d.mt5Detail || "pakai berkas CSV").toUpperCase();
+    }
+    mt5.classList.toggle("is-ok", !!d.mt5Available);
+    mt5.classList.toggle("is-error", d.loaded && !d.mt5Available);
+  }
   const running = String(state.status.state).toUpperCase() === "RUNNING";
   const locked = state.offline || running || d.saving;
   const deals = document.getElementById("data-deals");
@@ -1025,6 +1047,8 @@ async function loadDataPaths() {
     state.dataPaths = {
       deals: state.dataPaths.deals,
       bars: state.dataPaths.bars,
+      mt5Available: state.dataPaths.mt5Available,
+      mt5Detail: state.dataPaths.mt5Detail,
       status: "GAGAL MEMUAT PATH: " + reasonOf(res),
       kind: "error",
       saving: false,
@@ -1037,6 +1061,8 @@ async function loadDataPaths() {
   state.dataPaths = {
     deals: res.data.deals || "",
     bars: res.data.bars || "",
+    mt5Available: !!res.data.mt5_available,
+    mt5Detail: res.data.mt5_detail || "",
     status: "",
     kind: "",
     saving: false,
@@ -1079,6 +1105,8 @@ async function saveDataPaths() {
   }
   state.dataPaths.deals = res.data.deals || "";
   state.dataPaths.bars = res.data.bars || "";
+  state.dataPaths.mt5Available = !!res.data.mt5_available;
+  state.dataPaths.mt5Detail = res.data.mt5_detail || "";
   state.dataPaths.status =
     "TERSIMPAN — " +
     (res.data.deals_exists ? "DEALS SIAP" : "DEALS BELUM ADA") +

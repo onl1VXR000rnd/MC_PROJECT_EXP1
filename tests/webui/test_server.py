@@ -333,3 +333,47 @@ def test_find_running_webui_detects_same_server_and_ignores_free_port():
         assert find_running_webui((free,), timeout=0.2) is None
     finally:
         s.close()
+
+
+def test_data_endpoint_reports_mt5_status():
+    s = Running(_stub_job, data_paths={"deals": None, "bars": None})
+    try:
+        code, body, _ = s.call("/api/data")
+        assert code == 200
+        data = json.loads(body)
+        assert isinstance(data["mt5_available"], bool)
+        assert isinstance(data["mt5_detail"], str) and data["mt5_detail"]
+        code, body, _ = s.call("/api/data", body={"deals": "", "bars": ""}, headers=H)
+        assert code == 200 and "mt5_available" in json.loads(body)
+    finally:
+        s.close()
+
+
+def test_pipeline_job_uses_load_inputs_and_forwards_balance(tmp_path, monkeypatch):
+    deals = tmp_path / "deals.csv"
+    deals.write_text("time\n", encoding="utf-8")
+    import mclab.data.source as source_mod
+    import mclab.pipeline as pipeline_mod
+
+    captured = {}
+
+    def fake_load(cfg, *, deals_path=None, bars_path=None, balance_now=None, emit=None, **kw):
+        captured["call"] = {"deals_path": deals_path, "bars_path": bars_path, "cfg": cfg}
+        if emit:
+            emit("LOADING_DATA", 5, "notice uji")
+        return {"deals": "D", "bars": "B", "balance_now": 999.0, "source": "mt5_api", "notice": "notice uji"}
+
+    def fake_pipeline(deals, bars, cfg, schema, **kw):
+        captured["pipeline"] = {"deals": deals, "bars": bars, **kw}
+        return {"ok": True}
+
+    monkeypatch.setattr(source_mod, "load_inputs", fake_load)
+    monkeypatch.setattr(pipeline_mod, "run_ledger_pipeline", fake_pipeline)
+    job = make_pipeline_job(str(deals), None, SCHEMA)
+    events = []
+    out = job({"connector": {"source": "mt5_api"}}, lambda *a, **k: events.append((a, k)))
+    assert out == {"ok": True}
+    assert captured["call"]["deals_path"] == str(deals)
+    assert captured["pipeline"]["deals"] == "D" and captured["pipeline"]["bars"] == "B"
+    assert captured["pipeline"]["balance_now"] == 999.0
+    assert events

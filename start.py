@@ -135,13 +135,23 @@ def forward_args(args):
 
 
 def launch_cli(args):
+    from mclab.data.mt5_status import check_mt5_status
+
     deals = find_data_file(REPO_ROOT, args.deals, DEALS_CANDIDATES, DEALS_GLOBS)
     bars = find_data_file(REPO_ROOT, args.bars, BARS_CANDIDATES, BARS_GLOBS)
+    mt5 = check_mt5_status()
+    if mt5["available"]:
+        print("Sumber data: MT5 API otomatis (terminal MetaTrader 5 di komputer ini)")
+    else:
+        print(f"Sumber data MT5: tidak tersedia ({mt5['detail']})")
     if not deals:
-        print(
-            "Info: deals.csv belum ada (letakkan di data/deals.csv atau isi path-nya di panel SUMBER DATA WebUI). "
-            "Dashboard tetap terbuka."
-        )
+        if mt5["available"]:
+            print("Info: tanpa berkas CSV pun job bisa jalan — data dibaca dari terminal MT5. Dashboard terbuka.")
+        else:
+            print(
+                "Info: deals.csv belum ada (letakkan di data/deals.csv atau isi path-nya di panel SUMBER DATA WebUI). "
+                "Dashboard tetap terbuka."
+            )
     else:
         print(f"Data deals: {deals}")
     if bars:
