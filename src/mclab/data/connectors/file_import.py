@@ -7,7 +7,7 @@ from typing import Any
 
 import pandas as pd
 
-from mclab.data.contracts import BARS_COLUMNS, DEALS_COLUMNS, require_columns
+from mclab.data.contracts import BARS_REQUIRED, DEALS_COLUMNS, require_columns
 
 
 def _check_csv(path: str | Path) -> Path:
@@ -31,10 +31,14 @@ def load_deals_csv(path: str | Path) -> pd.DataFrame:
 
 
 def load_bars_csv(path: str | Path) -> pd.DataFrame:
-    """Impor bar CSV; kolom time bertipe datetime."""
+    """Impor bar CSV; kolom time bertipe datetime.
+
+    Wajib hanya kolom yang dikonsumsi pipeline (BARS_REQUIRED); `open` opsional
+    karena belum ada modul yang memakainya (fixture kit pun tanpa `open`).
+    """
     p = _check_csv(path)
     df = pd.read_csv(p, parse_dates=["time"])
-    require_columns(df, BARS_COLUMNS, "bars")
+    require_columns(df, BARS_REQUIRED, "bars")
     return df
 
 

@@ -106,3 +106,9 @@ txt2 = pipeline.report_text_summary(json.load(open("report_sample_v03.json", enc
 assert "zero k*=0.620 (lot 0.62)" in txt2 and "shrink_point" in txt2, txt2
 print(txt2)
 print("ALL OK pipeline")
+
+
+def test_golden_script():
+    """Bentuk fungsi pytest (diizinkan PRD-00 §7.3 / AGENTS.md §3): seluruh
+    pernyataan golden di atas berjalan saat impor modul; tidak ada nilai
+    perbandingan yang diubah. Fungsi ini hanya membuat berkas terkoleksi pytest."""

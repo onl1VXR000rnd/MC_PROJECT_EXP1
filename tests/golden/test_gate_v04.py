@@ -57,3 +57,9 @@ assert G["F12"]["decision"] == "WAIT" and G["F12"]["reasons"] == ["directional_s
 for lot in (0.9, 1.5, 3.0):
     assert evaluate_gate_v04(good(), {**live, "lot": lot})["decision"] == "WAIT"
 print("gate v0.4 F1-F12 + invarian OK")
+
+
+def test_golden_script():
+    """Bentuk fungsi pytest (diizinkan PRD-00 §7.3 / AGENTS.md §3): seluruh
+    pernyataan golden di atas berjalan saat impor modul; tidak ada nilai
+    perbandingan yang diubah. Fungsi ini hanya membuat berkas terkoleksi pytest."""

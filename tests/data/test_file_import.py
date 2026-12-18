@@ -1,8 +1,8 @@
 import pandas as pd
 import pytest
 
-from mclab.data.connectors.file_import import FileImportConnector, load_deals_csv
-from mclab.data.contracts import BARS_COLUMNS, DEALS_COLUMNS, Connector
+from mclab.data.connectors.file_import import FileImportConnector, load_bars_csv, load_deals_csv
+from mclab.data.contracts import BARS_COLUMNS, BARS_REQUIRED, DEALS_COLUMNS, Connector
 
 DEAL_ROW = {
     "time": "2026-03-02 08:00",
@@ -79,3 +79,17 @@ def test_unconfigured_metadata_raises_not_implemented():
         conn.symbol_spec("XAUUSD")
     with pytest.raises(NotImplementedError, match="server_clock"):
         conn.server_clock()
+
+
+def test_bars_without_open_column_accepted(tmp_path):
+    """`open` opsional: pipeline hanya memakai time/high/low/close (fixture kit tanpa open)."""
+    path = _csv(tmp_path, [{"time": "2026-03-02 08:00", "high": 2, "low": 0.5, "close": 1.5}], "bars.csv")
+    df = load_bars_csv(path)
+    assert list(df.columns) == list(BARS_REQUIRED)
+    assert pd.api.types.is_datetime64_any_dtype(df["time"])
+
+
+def test_bars_missing_consumed_column_still_rejected(tmp_path):
+    path = _csv(tmp_path, [{"time": "2026-03-02 08:00", "open": 1, "close": 1.5}], "bars.csv")
+    with pytest.raises(ValueError, match="high"):
+        load_bars_csv(path)

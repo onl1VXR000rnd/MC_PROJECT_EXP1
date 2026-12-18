@@ -49,3 +49,9 @@ assert abs(e["evidence"]["k_live"] - 0.7) < 1e-12
 for lot in (0.01, 0.3, 0.6):
     assert evaluate_gate(r7, {**live, "lot": lot})["decision"] == "WAIT"
 print("gate v0.3 S1-S11 OK")
+
+
+def test_golden_script():
+    """Bentuk fungsi pytest (diizinkan PRD-00 §7.3 / AGENTS.md §3): seluruh
+    pernyataan golden di atas berjalan saat impor modul; tidak ada nilai
+    perbandingan yang diubah. Fungsi ini hanya membuat berkas terkoleksi pytest."""

@@ -27,6 +27,10 @@ DEALS_COLUMNS: tuple[str, ...] = (
     "comment",
 )
 BARS_COLUMNS: tuple[str, ...] = ("time", "open", "high", "low", "close")
+# Kolom yang WAJIB ada saat impor: hanya yang dikonsumsi pipeline Mode L
+# (floating_series 17.25 memakai time/high/low/close; `open` belum dipakai
+# modul mana pun, jadi CSV ekspor broker tanpa `open` tetap diterima).
+BARS_REQUIRED: tuple[str, ...] = ("time", "high", "low", "close")
 
 
 @dataclass(frozen=True)
