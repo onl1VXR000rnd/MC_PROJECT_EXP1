@@ -115,10 +115,34 @@ def test_file_import_config_ignores_mt5(monkeypatch, tmp_path):
     assert out["source"] == "file_import" and out["bars"] is None
 
 
-def test_recorder_ea_and_unknown_source(monkeypatch):
+def test_recorder_ea_uses_csv_and_loads_snapshots(monkeypatch, tmp_path):
     monkeypatch.setattr(source, "check_mt5_status", lambda: _status(False))
-    with pytest.raises(NotImplementedError, match="recorder_ea"):
+    deals, bars = _write_csvs(tmp_path)
+    (tmp_path / "mclab_equity_123.csv").write_text(
+        "time_server;balance;equity;margin;free_margin;positions\n1700000000;10000;10050;100;9900;2\n",
+        encoding="utf-8",
+    )
+    cfg = {"connector": {"source": "recorder_ea"}}
+    out = source.load_inputs(cfg, deals_path=str(deals), bars_path=str(bars))
+    assert out["source"] == "file_import" and "recorder_ea" in out["notice"]
+    assert out["recorder"]["equity"] is not None and len(out["recorder"]["equity"]) == 1
+    assert out["recorder"]["positions"] is None
+
+
+def test_recorder_ea_without_csv_and_without_mt5_fails_clearly(monkeypatch):
+    monkeypatch.setattr(source, "check_mt5_status", lambda: _status(False))
+    with pytest.raises(ValueError, match="--deals"):
         source.resolve_source({"connector": {"source": "recorder_ea"}})
+
+
+def test_recorder_ea_uses_mt5_when_available(monkeypatch):
+    monkeypatch.setattr(source, "check_mt5_status", lambda: _status(True))
+    out = source.resolve_source({"connector": {"source": "recorder_ea"}})
+    assert out["source"] == "mt5_api" and out["recorder"] is True
+
+
+def test_unknown_source_raises(monkeypatch):
+    monkeypatch.setattr(source, "check_mt5_status", lambda: _status(False))
     with pytest.raises(ValueError, match="tidak dikenal"):
         source.resolve_source({"connector": {"source": "magic"}})
 

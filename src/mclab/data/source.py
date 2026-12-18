@@ -9,12 +9,18 @@ tetap dipakai dengan catatan eksplisit (bukan fallback diam-diam).
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
 from mclab.data.connectors.file_import import load_bars_csv, load_deals_csv
 from mclab.data.connectors.mt5_api import MT5Connector, check_mt5_status
+from mclab.data.connectors.recorder_ea import (
+    find_recorder_files,
+    load_equity_snapshots,
+    load_position_snapshots,
+)
 
 SOURCE_MT5 = "mt5_api"
 SOURCE_FILE = "file_import"
@@ -33,8 +39,25 @@ def resolve_source(cfg: dict | None, *, deals_path: str | None = None) -> dict[s
     if source == SOURCE_FILE:
         return {"source": SOURCE_FILE, "notice": None, "mt5": status}
     if source == SOURCE_RECORDER:
-        raise NotImplementedError(
-            "connector.source 'recorder_ea' belum tersedia (Recorder EA masuk M4); pakai mt5_api atau file_import"
+        if deals_path:
+            return {
+                "source": SOURCE_FILE,
+                "notice": f"recorder_ea merekam snapshot equity/posisi; deals/bar dibaca dari CSV: {deals_path}",
+                "mt5": status,
+                "recorder": True,
+            }
+        if status["available"]:
+            return {
+                "source": SOURCE_MT5,
+                "notice": (
+                    "recorder_ea: deals/bar dibaca dari terminal MT5; snapshot equity/posisi dicari di folder data"
+                ),
+                "mt5": status,
+                "recorder": True,
+            }
+        raise ValueError(
+            "recorder_ea hanya merekam snapshot equity/posisi; deals/bar tetap butuh berkas CSV "
+            "(isi path deals di panel SUMBER DATA atau jalankan dengan --deals)"
         )
     if source != SOURCE_MT5:
         raise ValueError(f"connector.source tidak dikenal: {source}")
@@ -92,7 +115,10 @@ def load_inputs(
             emit("LOADING_DATA", 5, f"file_import: memuat deals {deals_path}")
         deals = load_deals_csv(deals_path)
         bars = load_bars_csv(bars_path) if bars_path else None
-        return {"deals": deals, "bars": bars, "balance_now": balance_now, "source": source, "notice": notice}
+        out = {"deals": deals, "bars": bars, "balance_now": balance_now, "source": source, "notice": notice}
+        if decision.get("recorder"):
+            out["recorder"] = _load_recorder_snapshots(Path(deals_path).parent)
+        return out
 
     symbol = cfg.get("symbol")
     if not symbol:
@@ -107,10 +133,23 @@ def load_inputs(
         bars = None
     if balance_now is None:
         balance_now = connector.account_info().get("balance")
-    return {
+    out = {
         "deals": deals,
         "bars": bars,
         "balance_now": balance_now,
         "source": SOURCE_MT5,
         "notice": notice,
     }
+    if decision.get("recorder"):
+        out["recorder"] = _load_recorder_snapshots(Path(deals_path).parent if deals_path else Path("data"))
+    return out
+
+
+def _load_recorder_snapshots(directory: Path) -> dict[str, pd.DataFrame | None]:
+    files = find_recorder_files(directory)
+    out: dict[str, pd.DataFrame | None] = {"equity": None, "positions": None}
+    if "equity" in files:
+        out["equity"] = load_equity_snapshots(files["equity"])
+    if "positions" in files:
+        out["positions"] = load_position_snapshots(files["positions"])
+    return out
