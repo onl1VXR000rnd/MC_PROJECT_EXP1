@@ -1,0 +1,941 @@
+{
+  "job_id": "preview",
+  "summary": "XAUUSD | akun live | risk_scope as_traded | ekor RELIABLE | headline shrink (default) k*=0.830 (lot 0.83) | p(DD>20%) di k*=n/a | retain k*=1.100 shrink_point k*=0.860 zero k*=0.620 | coverage_test=NOT_RUN",
+  "report": {
+    "schema_version": "mc-report/0.4.0",
+    "illustrative_placeholder": true,
+    "report_id": "mc-2026-12-03-0001",
+    "created_utc": "2026-12-03T08:30:00Z",
+    "scope": {
+      "_note": "Satu run = satu simbol. Risiko simbol lain dan margin bersama tidak terwakili. account_mode TERPISAH dari data_origin.",
+      "single_symbol": true,
+      "symbol": "XAUUSD",
+      "timeframe": "M15",
+      "account_type": "hedging",
+      "account_mode": "live",
+      "risk_scope": "as_traded",
+      "covers_other_symbols": false
+    },
+    "provenance": {
+      "engine_version": "mclab 0.3.0-design",
+      "python": "3.13",
+      "libraries": {
+        "numpy": "2.x",
+        "scipy": "1.x",
+        "pandas": "3.x",
+        "arch": "9.x"
+      },
+      "ecosystems": {
+        "e1_lab_core": {
+          "entrypoint": "cli",
+          "contract": [
+            "config.json",
+            "report.json"
+          ]
+        },
+        "e2_data_connector": {
+          "source": "mt5_api",
+          "third_party_ea_connection": false,
+          "reads": [
+            "history_deals_get",
+            "copy_rates_range"
+          ]
+        },
+        "e3_webui": {
+          "used": true,
+          "bind": "127.0.0.1:8008",
+          "job_id": "job-2026-12-03-0001"
+        }
+      },
+      "master_seed": 20261203,
+      "seed_policy": "SeedSequence.spawn per outer draw",
+      "parallel": {
+        "backend": "multiprocessing",
+        "workers": 3,
+        "reproducible_across_worker_counts": true
+      },
+      "dataset": {
+        "deals": {
+          "source": "mt5.history_deals_get",
+          "start_utc": "2025-12-01T00:00:00Z",
+          "end_utc": "2026-11-30T00:00:00Z",
+          "n_deals": 624,
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "bars": {
+          "source": "mt5.copy_rates_range",
+          "timeframe": "M15",
+          "n_bars": 23400,
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "raw_artifacts": {
+        "equity_paths": "raw/mc-2026-12-03-0001_equity.npy",
+        "format": "npy",
+        "dtype": "float32",
+        "shape": [
+          200000,
+          121
+        ]
+      }
+    },
+    "config": {
+      "_note": "Semua setelan panel kontrol dicatat. changed_from_default memperlihatkan apa yang digeser user.",
+      "schema": "mc-params/0.3.0",
+      "gui_level": "advanced",
+      "config_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "changed_from_default": [
+        "question.x_pct",
+        "sizing.fix_lot.value"
+      ],
+      "run_log_id": "runlog-2026-12-03-0001",
+      "thresholds_frozen": false
+    },
+    "question": {
+      "id": "Q1",
+      "text": "P(max drawdown > X%) vs ukuran lot; cari lot maksimum untuk tiap alpha",
+      "x_pct": 20,
+      "alpha_levels": [
+        0.01,
+        0.05,
+        0.1
+      ],
+      "horizon": {
+        "unit": "days",
+        "value": 120
+      }
+    },
+    "ledger": {
+      "_note": "Ledger dirakit per position_id; unit resample = blok waktu karena akun hedging dan EA multi-posisi. Operasi balance TIDAK ikut P&L.",
+      "data_origin": "real",
+      "unit_of_resampling": "time_block_1D",
+      "pnl_unit": "per_1.0_lot",
+      "strategy_id": "magic=1001|XAUUSD|v1",
+      "identity_source": "magic_number",
+      "tags": {
+        "horizon": {
+          "value": "Day Trading",
+          "source": "suggested_auto_accepted"
+        },
+        "style": {
+          "value": "Breakout",
+          "source": "manual"
+        }
+      },
+      "pooling": {
+        "enabled": false,
+        "members": []
+      },
+      "assembly_counts": {
+        "positions_closed": 612,
+        "positions_still_open": 1,
+        "positions_dropped_no_entry_in_window": 2
+      },
+      "balance_operations": {
+        "n_deposits": 1,
+        "total_deposits": 5000.0,
+        "n_withdrawals": 6,
+        "total_withdrawals": 1800.0,
+        "excluded_from_pnl": true,
+        "reference_capital": {
+          "value": 10000.0,
+          "source": "user"
+        }
+      },
+      "server_time": {
+        "mode": "auto",
+        "detected_offset_hours": 2.0,
+        "dst_rule": "ny_close_plus7",
+        "day_boundary": "server_midnight",
+        "verified_against_terminal": false
+      },
+      "overlap_diagnostics": {
+        "avg_concurrent_positions": 1.26,
+        "pct_active_time_multi_position": 0.23,
+        "hedge_fraction_of_active_time": 0.12
+      },
+      "homogeneity_diagnostics": {
+        "evaluated": false,
+        "reason": "pooling disabled"
+      },
+      "data_sufficiency": {
+        "tier": "UNCALIBRATED",
+        "n_positions": 612,
+        "n_buckets": 241,
+        "thresholds_status": "not_calibrated (OI-19)"
+      },
+      "floating_pnl": {
+        "included": true,
+        "label": "ESTIMATE",
+        "method": "mark_to_market_from_m15_bars",
+        "bucket": "1D",
+        "bar_ambiguity": "worst price inside bar used for opening and closing bars (conservative)",
+        "estimated_max_floating_drawdown_pct_historical": 0.071,
+        "note": "Riwayat equity tidak disimpan MT5; ini estimasi. Rekaman nyata hanya ke depan lewat Recorder EA (opsional)."
+      }
+    },
+    "sizing": {
+      "_note": "Deklarasi pengguna dicek terhadap bukti dari data. Mismatch = peringatan, bukan penolakan.",
+      "declared_mode": "FIX_LOT",
+      "dynamic_scope": null,
+      "evaluation_lot": 0.7,
+      "reference_lot": 1.0,
+      "unit": "lot",
+      "per_strategy": {
+        "magic=1001|XAUUSD|v1": {
+          "n_positions": 612,
+          "distinct_lots": 1,
+          "lot_median": 0.1,
+          "lot_cv": 0.0,
+          "spearman_lot_vs_prev_result": null,
+          "after_loss_vs_after_win_lot_ratio": 1.0,
+          "detected_mode": "FIX_LOT",
+          "state_dependent": false,
+          "direction": null,
+          "mismatch_warnings": []
+        }
+      },
+      "thresholds_status": "provisional (E-15)",
+      "tail_reliability": "RELIABLE",
+      "tail_reliability_reason": "lot tetap; sizing tidak bergantung pada hasil sebelumnya"
+    },
+    "assumptions": {
+      "mode": "ledger_time_block",
+      "generators": [
+        {
+          "name": "stationary_bootstrap_time_block",
+          "block_length": {
+            "method": "politis_white_auto",
+            "value": 4.1,
+            "sensitivity": {
+              "0.5": 2.05,
+              "1.0": 4.1,
+              "2.0": 8.2
+            }
+          }
+        }
+      ],
+      "parameter_uncertainty": {
+        "enabled": true,
+        "outer_draws": 200,
+        "inner_paths": 1000,
+        "ci_method": "batch_means_over_outer_draws"
+      },
+      "exposure_scaling": {
+        "type": "linear_lot_multiplier",
+        "unit": "lot",
+        "baseline": "pnl normalised per 1.0 lot",
+        "factor_grid": [
+          0.25,
+          0.5,
+          0.75,
+          1.0,
+          1.5
+        ]
+      },
+      "capital": {
+        "initial": 10000,
+        "currency": "USD",
+        "peak_includes_initial_capital": true
+      },
+      "edge_policy": {
+        "policy": "shrink",
+        "one_sided": true,
+        "s0_annual_sharpe_prior": 0.5,
+        "mu_hat_per_lot_per_day": 41.0,
+        "se_of_mean": 38.0,
+        "lambda": 0.19,
+        "mu_used_per_lot_per_day": 7.8,
+        "posterior_sd": 16.6,
+        "edge_uncertainty_simulated_in_outer_loop": true
+      },
+      "ruin_threshold_pct": 50
+    },
+    "volatility_model": {
+      "used": false,
+      "reason": "Mode ledger_time_block tidak memakai model volatilitas",
+      "default_when_mode_p": {
+        "model": "GARCH(1,1)",
+        "fit_distribution": "t",
+        "simulation_residuals": "empirical"
+      }
+    },
+    "results": {
+      "n_paths_total": 200000,
+      "metrics": {
+        "_note": "Metrik di bawah dihitung pada lot evaluasi dan kebijakan edge headline.",
+        "at_exposure_k": 0.7,
+        "max_drawdown_pct": {
+          "quantiles": {
+            "p50": 0.074,
+            "p90": 0.152,
+            "p95": 0.178,
+            "p99": 0.226
+          },
+          "quantile_ci95": {
+            "p95": [
+              0.173,
+              0.183
+            ],
+            "p99": [
+              0.217,
+              0.235
+            ]
+          },
+          "expected_shortfall_95": 0.201
+        },
+        "final_return_pct": {
+          "quantiles": {
+            "p05": -0.11,
+            "p50": 0.05,
+            "p95": 0.27
+          }
+        },
+        "longest_losing_streak_blocks": {
+          "quantiles": {
+            "p50": 5,
+            "p95": 9,
+            "p99": 12
+          }
+        }
+      },
+      "exposure_analysis": {
+        "x_pct": 20,
+        "unit": "lot",
+        "reference_lot": 1.0,
+        "factor_grid": [
+          0.25,
+          0.5,
+          0.75,
+          1.0,
+          1.5
+        ],
+        "headline_policy": "shrink",
+        "p_dd_gt_x": {
+          "0.25": {
+            "p": 0.0002,
+            "ci95": [
+              0.0,
+              0.0005
+            ]
+          },
+          "0.5": {
+            "p": 0.006,
+            "ci95": [
+              0.0054,
+              0.0066
+            ]
+          },
+          "0.75": {
+            "p": 0.031,
+            "ci95": [
+              0.03,
+              0.032
+            ]
+          },
+          "1.0": {
+            "p": 0.083,
+            "ci95": [
+              0.0817,
+              0.0843
+            ]
+          },
+          "1.5": {
+            "p": 0.3,
+            "ci95": [
+              0.2979,
+              0.3021
+            ]
+          }
+        },
+        "exposure_limit": {
+          "_note": "k* = lot maksimum (data dinormalisasi per lot, reference_lot = 1.0); memakai batas ATAS CI95 (konservatif). lot_star = floor_to_step(k_star x reference_lot, 0.01).",
+          "headline_policy": "shrink",
+          "headline_policy_reason": "default",
+          "by_policy": {
+            "retain": {
+              "alpha_0.01": {
+                "k_star": 0.8,
+                "lot_star": 0.8,
+                "status": "OK"
+              },
+              "alpha_0.05": {
+                "k_star": 1.1,
+                "lot_star": 1.1,
+                "status": "OK"
+              },
+              "alpha_0.10": {
+                "k_star": 1.38,
+                "lot_star": 1.38,
+                "status": "OK"
+              }
+            },
+            "shrink": {
+              "alpha_0.01": {
+                "k_star": 0.58,
+                "lot_star": 0.58,
+                "status": "OK"
+              },
+              "alpha_0.05": {
+                "k_star": 0.83,
+                "lot_star": 0.83,
+                "status": "OK"
+              },
+              "alpha_0.10": {
+                "k_star": 1.05,
+                "lot_star": 1.05,
+                "status": "OK"
+              }
+            },
+            "shrink_point": {
+              "alpha_0.01": {
+                "k_star": 0.6,
+                "lot_star": 0.6,
+                "status": "OK"
+              },
+              "alpha_0.05": {
+                "k_star": 0.86,
+                "lot_star": 0.86,
+                "status": "OK"
+              },
+              "alpha_0.10": {
+                "k_star": 1.08,
+                "lot_star": 1.08,
+                "status": "OK"
+              }
+            },
+            "zero": {
+              "alpha_0.01": {
+                "k_star": 0.41,
+                "lot_star": 0.41,
+                "status": "OK"
+              },
+              "alpha_0.05": {
+                "k_star": 0.62,
+                "lot_star": 0.62,
+                "status": "OK"
+              },
+              "alpha_0.10": {
+                "k_star": 0.8,
+                "lot_star": 0.8,
+                "status": "OK"
+              }
+            }
+          }
+        },
+        "edge_dependence": {
+          "_note": "Dihitung dari varian TITIK (zero <= shrink_point <= retain). Varian 'shrink' (draw posterior) tidak dijamin terurut terhadap 'zero' (Jensen).",
+          "point_variants_ordered": true,
+          "headline_below_k_zero": false,
+          "k_star_alpha_0.05": {
+            "zero": 0.62,
+            "shrink_point": 0.86,
+            "retain": 1.1
+          }
+        }
+      }
+    },
+    "estimate_uncertainty": {
+      "tail_samples_p99": 2000,
+      "mc_standard_error": {
+        "p_dd_gt_x_at_k0.7": 0.0002
+      },
+      "parameter_uncertainty_share_of_variance": 0.35,
+      "note": "CI hanya mencakup sampling error dan parameter uncertainty (termasuk ketidakpastian edge); tidak mencakup kesalahan struktur model, nonlinearitas eksposur, atau estimasi floating yang meleset."
+    },
+    "model_risk": {
+      "ensemble": [
+        {
+          "generator": "stationary_bootstrap_time_block",
+          "p_dd_gt_x_at_k0.7": 0.025
+        },
+        {
+          "generator": "stationary_bootstrap_time_block_x0.5",
+          "p_dd_gt_x_at_k0.7": 0.0221
+        },
+        {
+          "generator": "stationary_bootstrap_time_block_x2.0",
+          "p_dd_gt_x_at_k0.7": 0.0293
+        },
+        {
+          "generator": "iid_trade_bootstrap",
+          "p_dd_gt_x_at_k0.7": 0.0071
+        }
+      ],
+      "spread_p_dd_gt_x_at_k0.7": 0.0222,
+      "note": "Resample per-trade lebih rendah: meremehkan risiko pada ledger tumpang tindih."
+    },
+    "validation": {
+      "ledger_integrity": {
+        "status": "PASS",
+        "checks": [
+          "sum_positions_equals_sum_deals",
+          "sum_buckets_equals_sum_positions",
+          "balance_ops_excluded"
+        ]
+      },
+      "sizing_detection": {
+        "status": "PASS",
+        "checks": [
+          "declared_vs_detected_consistent"
+        ]
+      },
+      "edge_policy_ordering": {
+        "status": "PASS",
+        "checks": [
+          "k_zero <= k_shrink_point <= k_retain"
+        ]
+      },
+      "direction_blind_test": {
+        "status": "NOT_APPLICABLE",
+        "reason": "Mode L"
+      },
+      "known_truth_recovery": {
+        "status": "NOT_RUN"
+      },
+      "coverage_test": {
+        "status": "NOT_RUN",
+        "nominal": 0.9,
+        "observed": null,
+        "kupiec_p_value": null
+      },
+      "sensitivity": {
+        "status": "NOT_RUN"
+      }
+    },
+    "validity": {
+      "status": "FRESH",
+      "valid_from_utc": "2026-12-03T08:30:00Z",
+      "expires_after": {
+        "max_age_market_hours": 168,
+        "max_new_data_fraction": 0.2
+      },
+      "thresholds_status": "initial_unvalidated",
+      "invalidated_by": []
+    },
+    "usage_scope": {
+      "intended_use": [
+        "risk_estimation",
+        "exposure_bounds",
+        "robustness_audit",
+        "direction_forecast"
+      ],
+      "not_for": [
+        "order_execution",
+        "unvalidated_direction_claims"
+      ],
+      "direction_information": "model",
+      "_note": "direction_forecast hanya sah bila forecast.directional_skill.status = DEMONSTRATED. Selain itu isi 'intended_use' TANPA direction_forecast, isi 'not_for' dengan 'direction_prediction' dan 'entry_signal', dan direction_information = 'none' atau 'ea_audit'."
+    },
+    "warnings": [
+      "Angka pada contoh ini adalah placeholder ilustrasi.",
+      "Hasil bersyarat pada asumsi di blok 'assumptions' dan pada kebijakan edge headline (shrink); lihat by_policy untuk varian lain.",
+      "Drawdown mengambang adalah ESTIMASI dari bar M15 dan belum direkonsiliasi dengan riwayat equity nyata.",
+      "Validasi coverage belum dijalankan; ambang kecukupan data dan ambang deteksi sizing belum dikalibrasi."
+    ],
+    "forecast": {
+      "_note": "Placeholder ilustrasi. Blok ini aditif terhadap v0.3 (14.7). Bila Mode F tidak dijalankan: {\"status\": \"NOT_AVAILABLE\", \"reason\": \"mode_f_not_enabled\"}.",
+      "schema": "forecast/0.1.0",
+      "status": "OK",
+      "symbol": "XAUUSD",
+      "as_of": "2026-12-07T08:00:00Z",
+      "valid_until": "2026-12-08T08:00:00Z",
+      "horizon": {
+        "primary_days": 1,
+        "set_days": [
+          1,
+          3,
+          5
+        ],
+        "definition": "return maju dari open bar berikutnya sampai close akhir horizon"
+      },
+      "drift_source": "signal_conditional",
+      "baseline": {
+        "name": "base_rate_and_drift_zero",
+        "p_ref": 0.5,
+        "note": "p_ref = frekuensi dasar jendela latih; pembanding kedua p = 0,5 (drift nol murni) dilaporkan terpisah"
+      },
+      "signal": {
+        "model": "baseline_logit_v1",
+        "p_up": 0.58,
+        "p_up_ci95": [
+          0.54,
+          0.62
+        ],
+        "p_ref": 0.5,
+        "features_hash": "sha256:0000placeholder"
+      },
+      "fan": {
+        "method": "garch_t_fhs",
+        "quantile_levels": [
+          0.05,
+          0.25,
+          0.5,
+          0.75,
+          0.95
+        ],
+        "return_pct_by_horizon_days": {
+          "1": [
+            -1.31,
+            -0.52,
+            0.06,
+            0.63,
+            1.38
+          ],
+          "3": [
+            -2.3,
+            -0.91,
+            0.12,
+            1.12,
+            2.41
+          ],
+          "5": [
+            -2.98,
+            -1.18,
+            0.17,
+            1.46,
+            3.1
+          ]
+        },
+        "coverage_oos": {
+          "nominal_90": 0.88,
+          "n": 520,
+          "status": "PASS"
+        }
+      },
+      "setups": {
+        "LONG": {
+          "entry": 2650.0,
+          "tp": 24.0,
+          "sl": 12.0,
+          "p_tp": 0.39,
+          "p_sl": 0.58,
+          "p_timeout": 0.03,
+          "ev_gross_control": -0.4,
+          "ev_excess": 2.46,
+          "cost_round_turn": 0.35,
+          "ev_net": 2.11,
+          "ev_net_stress": 1.93,
+          "ev_net_r": 0.176,
+          "ev_net_r_stress": 0.161,
+          "break_even_cost": 2.46
+        },
+        "SHORT": {
+          "entry": 2650.0,
+          "tp": 24.0,
+          "sl": 12.0,
+          "p_tp": 0.27,
+          "p_sl": 0.7,
+          "p_timeout": 0.03,
+          "ev_gross_control": -0.4,
+          "ev_excess": -2.31,
+          "cost_round_turn": 0.35,
+          "ev_net": -2.66,
+          "ev_net_stress": -2.83,
+          "ev_net_r": -0.222,
+          "ev_net_r_stress": -0.236,
+          "break_even_cost": -2.31
+        }
+      },
+      "costs": {
+        "spread_source": "bar_spread_column",
+        "spread_price": 0.2,
+        "commission_source": "deals_observed",
+        "swap_included": true,
+        "commission_price": 0.05,
+        "slippage_price": 0.1,
+        "stress_multiplier": 1.5,
+        "account_mode": "demo",
+        "note": "Biaya demo belum tentu sama dengan live; break_even_cost dilaporkan agar pengguna menilai sendiri"
+      },
+      "directional_skill": {
+        "status": "DEMONSTRATED",
+        "source": "MODEL",
+        "reasons": [],
+        "evidence": {
+          "n_eff": 900,
+          "bss": 0.021,
+          "bss_ci": [
+            0.006,
+            0.036
+          ],
+          "bss_ci_drift_zero": [
+            0.004,
+            0.034
+          ],
+          "calibration": {
+            "slope": 0.97,
+            "intercept": 0.01
+          },
+          "p_adj": 0.03,
+          "reliability_bins": [
+            {
+              "bin": "0.4-0.5",
+              "n": 210,
+              "p_mean": 0.46,
+              "freq": 0.47
+            },
+            {
+              "bin": "0.5-0.6",
+              "n": 530,
+              "p_mean": 0.54,
+              "freq": 0.54
+            },
+            {
+              "bin": "0.6-0.7",
+              "n": 160,
+              "p_mean": 0.63,
+              "freq": 0.61
+            }
+          ],
+          "forward": {
+            "n": 140,
+            "bss": 0.012,
+            "bss_ci": [
+              -0.01,
+              0.034
+            ],
+            "period": "2026-06-01..2026-12-06",
+            "account_mode": "demo"
+          }
+        },
+        "thresholds_status": "initial_unvalidated"
+      },
+      "ea_audit": [
+        {
+          "strategy_id": "1001:XAUUSD",
+          "horizon_bars": 96,
+          "n": 640,
+          "n_eff": 360,
+          "mean_signed_return": 0.0004,
+          "hit_rate": 0.55,
+          "p_value": 0.004,
+          "p_adj": 0.018,
+          "status": "HISTORICALLY_SUPPORTED"
+        },
+        {
+          "strategy_id": "1002:XAUUSD",
+          "horizon_bars": 32,
+          "n": 710,
+          "n_eff": 390,
+          "mean_signed_return": -0.0001,
+          "hit_rate": 0.49,
+          "p_value": 0.62,
+          "p_adj": 0.8,
+          "status": "NOT_DEMONSTRATED"
+        }
+      ],
+      "validation": {
+        "leakage_canary": {
+          "status": "PASS",
+          "check": "fitur diganti label maju harus memberi BSS mendekati 1; model nyata tidak boleh"
+        },
+        "null_permutation": {
+          "status": "PASS"
+        }
+      }
+    }
+  },
+  "forecast": {
+    "_note": "Placeholder ilustrasi. Blok ini aditif terhadap v0.3 (14.7). Bila Mode F tidak dijalankan: {\"status\": \"NOT_AVAILABLE\", \"reason\": \"mode_f_not_enabled\"}.",
+    "schema": "forecast/0.1.0",
+    "status": "OK",
+    "symbol": "XAUUSD",
+    "as_of": "2026-12-07T08:00:00Z",
+    "valid_until": "2026-12-08T08:00:00Z",
+    "horizon": {
+      "primary_days": 1,
+      "set_days": [
+        1,
+        3,
+        5
+      ],
+      "definition": "return maju dari open bar berikutnya sampai close akhir horizon"
+    },
+    "drift_source": "signal_conditional",
+    "baseline": {
+      "name": "base_rate_and_drift_zero",
+      "p_ref": 0.5,
+      "note": "p_ref = frekuensi dasar jendela latih; pembanding kedua p = 0,5 (drift nol murni) dilaporkan terpisah"
+    },
+    "signal": {
+      "model": "baseline_logit_v1",
+      "p_up": 0.58,
+      "p_up_ci95": [
+        0.54,
+        0.62
+      ],
+      "p_ref": 0.5,
+      "features_hash": "sha256:0000placeholder"
+    },
+    "fan": {
+      "method": "garch_t_fhs",
+      "quantile_levels": [
+        0.05,
+        0.25,
+        0.5,
+        0.75,
+        0.95
+      ],
+      "return_pct_by_horizon_days": {
+        "1": [
+          -1.31,
+          -0.52,
+          0.06,
+          0.63,
+          1.38
+        ],
+        "3": [
+          -2.3,
+          -0.91,
+          0.12,
+          1.12,
+          2.41
+        ],
+        "5": [
+          -2.98,
+          -1.18,
+          0.17,
+          1.46,
+          3.1
+        ]
+      },
+      "coverage_oos": {
+        "nominal_90": 0.88,
+        "n": 520,
+        "status": "PASS"
+      }
+    },
+    "setups": {
+      "LONG": {
+        "entry": 2650.0,
+        "tp": 24.0,
+        "sl": 12.0,
+        "p_tp": 0.39,
+        "p_sl": 0.58,
+        "p_timeout": 0.03,
+        "ev_gross_control": -0.4,
+        "ev_excess": 2.46,
+        "cost_round_turn": 0.35,
+        "ev_net": 2.11,
+        "ev_net_stress": 1.93,
+        "ev_net_r": 0.176,
+        "ev_net_r_stress": 0.161,
+        "break_even_cost": 2.46
+      },
+      "SHORT": {
+        "entry": 2650.0,
+        "tp": 24.0,
+        "sl": 12.0,
+        "p_tp": 0.27,
+        "p_sl": 0.7,
+        "p_timeout": 0.03,
+        "ev_gross_control": -0.4,
+        "ev_excess": -2.31,
+        "cost_round_turn": 0.35,
+        "ev_net": -2.66,
+        "ev_net_stress": -2.83,
+        "ev_net_r": -0.222,
+        "ev_net_r_stress": -0.236,
+        "break_even_cost": -2.31
+      }
+    },
+    "costs": {
+      "spread_source": "bar_spread_column",
+      "spread_price": 0.2,
+      "commission_source": "deals_observed",
+      "swap_included": true,
+      "commission_price": 0.05,
+      "slippage_price": 0.1,
+      "stress_multiplier": 1.5,
+      "account_mode": "demo",
+      "note": "Biaya demo belum tentu sama dengan live; break_even_cost dilaporkan agar pengguna menilai sendiri"
+    },
+    "directional_skill": {
+      "status": "DEMONSTRATED",
+      "source": "MODEL",
+      "reasons": [],
+      "evidence": {
+        "n_eff": 900,
+        "bss": 0.021,
+        "bss_ci": [
+          0.006,
+          0.036
+        ],
+        "bss_ci_drift_zero": [
+          0.004,
+          0.034
+        ],
+        "calibration": {
+          "slope": 0.97,
+          "intercept": 0.01
+        },
+        "p_adj": 0.03,
+        "reliability_bins": [
+          {
+            "bin": "0.4-0.5",
+            "n": 210,
+            "p_mean": 0.46,
+            "freq": 0.47
+          },
+          {
+            "bin": "0.5-0.6",
+            "n": 530,
+            "p_mean": 0.54,
+            "freq": 0.54
+          },
+          {
+            "bin": "0.6-0.7",
+            "n": 160,
+            "p_mean": 0.63,
+            "freq": 0.61
+          }
+        ],
+        "forward": {
+          "n": 140,
+          "bss": 0.012,
+          "bss_ci": [
+            -0.01,
+            0.034
+          ],
+          "period": "2026-06-01..2026-12-06",
+          "account_mode": "demo"
+        }
+      },
+      "thresholds_status": "initial_unvalidated"
+    },
+    "ea_audit": [
+      {
+        "strategy_id": "1001:XAUUSD",
+        "horizon_bars": 96,
+        "n": 640,
+        "n_eff": 360,
+        "mean_signed_return": 0.0004,
+        "hit_rate": 0.55,
+        "p_value": 0.004,
+        "p_adj": 0.018,
+        "status": "HISTORICALLY_SUPPORTED"
+      },
+      {
+        "strategy_id": "1002:XAUUSD",
+        "horizon_bars": 32,
+        "n": 710,
+        "n_eff": 390,
+        "mean_signed_return": -0.0001,
+        "hit_rate": 0.49,
+        "p_value": 0.62,
+        "p_adj": 0.8,
+        "status": "NOT_DEMONSTRATED"
+      }
+    ],
+    "validation": {
+      "leakage_canary": {
+        "status": "PASS",
+        "check": "fitur diganti label maju harus memberi BSS mendekati 1; model nyata tidak boleh"
+      },
+      "null_permutation": {
+        "status": "PASS"
+      }
+    }
+  }
+}

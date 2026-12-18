@@ -58,6 +58,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_web.add_argument("--port", type=int, default=None, help="port to bind (default: first free in 8008..8018)")
     p_web.add_argument("--runs", default="runs", help="directory for WebUI reports and journal (default: runs)")
     p_web.add_argument("--schema", default=None, help="path to param_schema.json (default: schemas/param_schema.json)")
+    p_web.add_argument("--no-open", action="store_true", help="do not open the default browser automatically")
 
     return parser
 
@@ -138,7 +139,14 @@ def cmd_webui(args) -> int:
     from mclab.webui.server import run_webui
 
     schema = _load_json(args.schema) if args.schema else load_schema()
-    run_webui(schema, deals_path=args.deals, bars_path=args.bars, port=args.port, runs_dir=args.runs)
+    run_webui(
+        schema,
+        deals_path=args.deals,
+        bars_path=args.bars,
+        port=args.port,
+        runs_dir=args.runs,
+        open_browser=not args.no_open,
+    )
     return 0
 
 

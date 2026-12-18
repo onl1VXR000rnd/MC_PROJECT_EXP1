@@ -9,8 +9,11 @@ from __future__ import annotations
 
 import inspect
 import json
+import os
 import queue
+import sys
 import threading
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -521,7 +524,32 @@ def make_pipeline_job(deals_path, bars_path, schema):
     return job
 
 
-def run_webui(schema, deals_path=None, bars_path=None, port=None, runs_dir="runs", journal_path=None):
+def should_open_browser(open_browser=True, env=None):
+    """Browser default dibuka kecuali dimatikan (--no-open), CI, atau MCLAB_NO_BROWSER."""
+    if not open_browser:
+        return False
+    env = os.environ if env is None else env
+    return not (env.get("CI") or env.get("MCLAB_NO_BROWSER"))
+
+
+def open_default_browser(url):
+    """Buka URL di browser default pemilik; kegagalan dilaporkan ke stderr, tidak ditelan."""
+    try:
+        opened = webbrowser.open(url)
+    except Exception as exc:
+        print(
+            f"mclab webui: browser tidak dapat dibuka otomatis ({type(exc).__name__}: {exc}); buka manual: {url}",
+            file=sys.stderr,
+        )
+        return False
+    if not opened:
+        print(f"mclab webui: browser tidak dapat dibuka otomatis; buka manual: {url}", file=sys.stderr)
+    return opened
+
+
+def run_webui(
+    schema, deals_path=None, bars_path=None, port=None, runs_dir="runs", journal_path=None, open_browser=True
+):
     """Jalankan server WebUI sampai dihentikan (Ctrl+C)."""
     from mclab.config.validator import validate_config
     from mclab.core.hashing import config_hash
@@ -531,7 +559,10 @@ def run_webui(schema, deals_path=None, bars_path=None, port=None, runs_dir="runs
     ports = (port,) if port else DEFAULT_PORTS
     job = make_pipeline_job(deals_path, bars_path, schema)
     srv, bound = make_server(schema, validate_config, config_hash, job, journal, ports=ports, runs_dir=runs)
-    print(f"mclab webui: http://127.0.0.1:{bound}/")
+    url = f"http://127.0.0.1:{bound}/"
+    print(f"mclab webui: {url}", flush=True)
+    if should_open_browser(open_browser):
+        threading.Thread(target=open_default_browser, args=(url,), daemon=True).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

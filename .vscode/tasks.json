@@ -1,0 +1,30 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Start Monte Carlo Lab (WebUI)",
+      "detail": "Siapkan lingkungan sekali, jalankan WebUI Control Panel, buka di browser default",
+      "type": "process",
+      "command": "python3",
+      "args": ["start.py"],
+      "windows": {
+        "command": "py",
+        "args": ["-3", "start.py"]
+      },
+      "osx": {
+        "command": "python3",
+        "args": ["start.py"]
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      },
+      "problemMatcher": []
+    }
+  ]
+}

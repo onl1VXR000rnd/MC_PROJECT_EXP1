@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>MC LAB — Panel Kontrol</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./preview.css">
+<script src="./preview.js"></script>
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
+  <symbol id="i-chev" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+  <symbol id="i-help" viewBox="0 0 16 16"><path d="M6 6a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 12h.01" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+  <symbol id="i-dot" viewBox="0 0 8 8"><rect x="1" y="1" width="6" height="6" fill="currentColor"/></symbol>
+</svg>
+
+<div class="preview-note"><strong>PREVIEW STATIS</strong> &mdash; data contoh dari fixture golden (bukan hasil data Anda). Validasi dan simulasi berjalan di aplikasi lokal: <a href="https://github.com/onl1VXR000rnd/MC_PROJECT_EXP1">ikuti langkah Start di README</a>.</div>
+
+<div class="app">
+  <header class="top">
+    <div class="top__left">
+      <span class="top__title">MC LAB — PANEL KONTROL</span>
+      <span class="top__addr" id="host-addr">—</span>
+      <span class="top__sse" id="sse-indicator" data-sse="MENYAMBUNG">SSE MENYAMBUNG</span>
+    </div>
+    <span id="status-badge" class="badge badge--idle" aria-live="polite">IDLE</span>
+  </header>
+
+  <div class="toolbar">
+    <div class="seg" id="level-seg" role="group" aria-label="Level parameter">
+      <button type="button" class="seg__btn" data-level="basic" aria-pressed="true">BASIC</button>
+      <button type="button" class="seg__btn" data-level="advanced" aria-pressed="false">+ADVANCED</button>
+      <button type="button" class="seg__btn" data-level="expert" aria-pressed="false">+EXPERT</button>
+    </div>
+    <span class="tb__count" id="field-count">— FIELD</span>
+    <div class="tb__actions">
+      <button type="button" id="btn-validate" class="btn btn--secondary">VALIDASI</button>
+      <button type="button" id="btn-run" class="btn btn--primary">JALANKAN</button>
+      <button type="button" id="btn-journal" class="btn btn--ghost">JOURNAL</button>
+    </div>
+    <span class="tb__job" id="job-id">JOB —</span>
+  </div>
+
+  <div id="offline-banner" class="banner" role="alert" hidden>
+    <span class="banner__text">SERVER TIDAK TERJANGKAU</span>
+    <button type="button" id="btn-retry" class="btn btn--secondary">COBA LAGI</button>
+  </div>
+
+  <div class="columns">
+    <main class="col col--form" aria-label="Form parameter">
+      <form id="form" novalidate>
+        <div id="form-sections">
+          <p class="empty">MEMUAT …</p>
+        </div>
+      </form>
+    </main>
+
+    <aside class="col col--console" aria-label="Konsol hasil">
+      <section id="panel-validation" class="panel">
+        <div class="panel__head">
+          <h2 class="panel__title">HASIL VALIDASI</h2>
+          <button type="button" class="btn btn--ghost btn--sm" data-copy="panel-validation" aria-label="Salin hasil validasi">SALIN</button>
+        </div>
+        <div class="panel__body" id="panel-validation-body">
+          <p class="empty" id="validation-empty">MEMUAT …</p>
+          <ul id="issues" class="issues" aria-live="polite"></ul>
+        </div>
+      </section>
+
+      <section id="panel-telemetry" class="panel">
+        <div class="panel__head">
+          <h2 class="panel__title">TELEMETRY</h2>
+          <button type="button" class="btn btn--ghost btn--sm" data-copy="log" aria-label="Salin telemetry">SALIN</button>
+        </div>
+        <div class="panel__body panel__body--log">
+          <div id="log" class="log" aria-live="polite"><p class="empty">MEMUAT …</p></div>
+        </div>
+      </section>
+
+      <section id="panel-journal" class="panel">
+        <div class="panel__head">
+          <h2 class="panel__title">JOURNAL</h2>
+          <button type="button" class="btn btn--ghost btn--sm" data-copy="journal" aria-label="Salin journal">SALIN</button>
+        </div>
+        <div class="panel__body panel__body--log">
+          <div id="journal" class="journal"><p class="empty">MEMUAT …</p></div>
+        </div>
+      </section>
+
+      <section id="panel-report" class="panel">
+        <div class="panel__head">
+          <h2 class="panel__title">RINGKASAN REPORT</h2>
+          <button type="button" class="btn btn--ghost btn--sm" data-copy="report" aria-label="Salin report">SALIN</button>
+        </div>
+        <div class="panel__body">
+          <div id="report" class="report"><p class="empty">MEMUAT …</p></div>
+        </div>
+      </section>
+
+      <section id="panel-forecast" class="panel">
+        <div class="panel__head">
+          <h2 class="panel__title">FORECAST</h2>
+          <button type="button" class="btn btn--ghost btn--sm" data-copy="forecast" aria-label="Salin forecast">SALIN</button>
+        </div>
+        <div class="panel__body">
+          <div id="forecast" class="report"><p class="empty">MEMUAT …</p></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+<noscript><p class="empty">WebUI memerlukan JavaScript.</p></noscript>
+</body>
+</html>
